@@ -91,6 +91,10 @@
       this.balanceTime = 0;
       this.bestBalanceTime = 0;
       this.warningPulse = 0;
+      this.unsafeTimer = 0;
+      this.blowout = false;
+      this.blowoutReason = "";
+      this.glacierUnsafe = false;
       this.bubbleTimer = 0;
       this.meniscusPhase = 0;
       this.flowPhase = 0;
@@ -420,6 +424,38 @@
       this.activeComponent = null;
     }
 
+    getSafetyWarning() {
+      const cfg = FM.CONFIG.MANOMETER;
+      if (this.blowout) {
+        return { level: "blowout", message: `BLOWOUT: ${this.blowoutReason} — PRESS R TO RESET` };
+      }
+      if (this.pressure >= cfg.blowoutHigh) {
+        return { level: "danger", message: "CRITICAL OVERPRESSURE — VENT VALVE NOW (S / SPACE)" };
+      }
+      if (this.pressure <= cfg.blowoutLow) {
+        return { level: "danger", message: "CRITICAL LOW PRESSURE — PUMP NOW (W / ↑)" };
+      }
+      if (this.getZone() === "danger") {
+        return {
+          level: "danger",
+          message:
+            this.pressure > cfg.warnBandHigh
+              ? "DANGER: FLOE PRESSURE REDLINE — VENT TO STABILIZE"
+              : "DANGER: FLOE PRESSURE TOO LOW — PUMP TO STABILIZE",
+        };
+      }
+      if (this.glacierUnsafe) {
+        return {
+          level: "warn",
+          message: "WARNING: GLACIER TANK UNSAFE — LINK (L) OR EQUALIZE (E)",
+        };
+      }
+      if (this.getZone() === "warn") {
+        return { level: "warn", message: "CAUTION: PRESSURE APPROACHING LIMIT" };
+      }
+      return { level: "safe", message: "" };
+    }
+
     getZone() {
       const cfg = FM.CONFIG.MANOMETER;
       if (this.pressure >= cfg.safeBandLow && this.pressure <= cfg.safeBandHigh) {
@@ -568,13 +604,43 @@
       this.floeRipple = Math.max(0, this.floeRipple - dt * 1.9);
 
       const zone = this.getZone();
-      if (zone === "danger") {
-        this.stability = clamp(this.stability - cfg.stabilityDrainRate * dt, 0, 100);
-        this.warningPulse += dt * 7;
+      this.glacierUnsafe =
+        this.glacierPressure >= cfg.warnBandHigh || this.glacierPressure <= cfg.warnBandLow;
+
+      const overLimit = this.pressure >= cfg.blowoutHigh || this.pressure <= cfg.blowoutLow;
+      if (this.blowout) {
+        this.warningPulse += dt * 10;
+      } else if (zone === "danger" || this.glacierUnsafe) {
+        this.stability = clamp(
+          this.stability - cfg.stabilityDrainRate * (overLimit ? 1.8 : 1.0) * dt,
+          0,
+          100
+        );
+        this.warningPulse += dt * (overLimit ? 10 : 7);
+        this.unsafeTimer += dt * (overLimit ? 1.6 : 0.6);
+
+        if (this.stability <= 0 || this.unsafeTimer >= cfg.blowoutHoldSeconds) {
+          this.blowout = true;
+          this.blowoutReason =
+            this.pressure >= cfg.blowoutHigh
+              ? "FLOE OVERPRESSURE BLOWOUT"
+              : this.pressure <= cfg.blowoutLow
+                ? "FLOE VACUUM COLLAPSE"
+                : this.glacierPressure >= cfg.warnBandHigh
+                  ? "GLACIER HEAD OVERPRESSURE"
+                  : "STATION STABILITY FAILURE";
+          if (particles) {
+            for (let i = 0; i < 6; i += 1) {
+              particles.emitSteam(this.layout.ventX, this.layout.ventY, 1.2, 0.85, -1.0);
+            }
+          }
+        }
       } else if (zone === "warn") {
+        this.unsafeTimer = Math.max(0, this.unsafeTimer - dt * 0.6);
         this.warningPulse += dt * 3;
       } else {
         this.stability = clamp(this.stability + cfg.stabilityRecoverRate * dt, 0, 100);
+        this.unsafeTimer = Math.max(0, this.unsafeTimer - dt * 1.2);
         this.warningPulse = 0;
       }
 

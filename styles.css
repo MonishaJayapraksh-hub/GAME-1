@@ -163,6 +163,36 @@ body {
   color: var(--mist);
 }
 
+/* Unsafe pressure / blowout warning banner */
+.warning-banner {
+  position: absolute;
+  top: calc(82px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 16px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  z-index: 15;
+  pointer-events: none;
+  max-width: calc(100vw - 32px);
+  border: 1px solid rgba(230, 169, 71, 0.6);
+  background: rgba(54, 34, 10, 0.88);
+  color: #ffe0a3;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.warning-banner.level-danger,
+.warning-banner.level-blowout {
+  border-color: rgba(224, 90, 77, 0.85);
+  background: rgba(96, 20, 18, 0.92);
+  color: #ffe8e5;
+  animation: redline-pulse 0.65s ease-in-out infinite alternate;
+}
+
 .hud-actions {
   display: flex;
   gap: 8px;

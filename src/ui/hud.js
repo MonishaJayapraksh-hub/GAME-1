@@ -14,6 +14,7 @@
       this.objectiveLabelEl = document.getElementById("hud-objective-label");
       this.objectiveValueEl = document.getElementById("hud-objective-value");
       this.progressFillEl = document.getElementById("hud-progress-fill");
+      this.warningBannerEl = document.getElementById("warning-banner");
 
       this.overlayTitle = document.getElementById("overlay-title");
       this.overlayPause = document.getElementById("overlay-pause");
@@ -94,6 +95,16 @@
         } else {
           this.objectiveLabelEl.textContent = "OBJECTIVE: BALANCE 10s";
           this.objectiveValueEl.textContent = `${manometer.bestBalanceTime.toFixed(1)} / ${goalSec.toFixed(1)}s (${Math.round(pct)}%)`;
+        }
+      }
+
+      if (this.warningBannerEl) {
+        const warning = manometer.getSafetyWarning();
+        if (warning.level === "safe") {
+          this.warningBannerEl.classList.add("hidden");
+        } else {
+          this.warningBannerEl.textContent = warning.message;
+          this.warningBannerEl.className = `warning-banner level-${warning.level}`;
         }
       }
     }

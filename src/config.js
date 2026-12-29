@@ -94,6 +94,9 @@
       safeBandHigh: 68,
       warnBandLow: 22,
       warnBandHigh: 90,
+      blowoutLow: 8,
+      blowoutHigh: 108,
+      blowoutHoldSeconds: 2.5,
       ambientPressureBase: 46,
       tidePressureFactor: 14,     // kPa per meter of tide
       glacierBasePressure: 54,    // baseline glacier head-tank pressure
