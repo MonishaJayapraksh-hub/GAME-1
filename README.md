@@ -31,13 +31,16 @@ No build step is required. All scripts use the `window.FjordManometer` namespace
 
 ## Controls
 
-| Action | Keys / Input |
-| :--- | :--- |
-| Start from title screen | `Enter`, `Space`, or **Enter Station** |
-| Pressurize station | `W` / `↑` |
-| Vent release valve | `S` / `↓`, `Space`, or click & hold the red valve wheel |
-| Dampen / open fjord intake | `A` / `D` or `←` / `→` |
-| Pause / Resume | `P` or `Esc` |
-| Reset station | `R` |
-| Toggle procedural audio | `M` or **Audio** button |
-| Toggle debug overlay | `` ` `` or `F3` |
+| Action | Keyboard | Mouse / Touch |
+| :--- | :--- | :--- |
+| Start from title screen | `Enter` / `Space` | Click **Enter Station** |
+| Pressurize (Pump) | `W` / `↑` | Click & hold **▲ PUMP** brass button (scroll wheel nudges pressure) |
+| Vent release valve | `S` / `↓` / `Space` | Click & hold red valve wheel, drag up/down or scroll wheel to set trim |
+| Clear valve trim | `C` | Scroll down over valve wheel |
+| Dampen / open intake | `A` / `D`, `←` / `→`, or `1`/`2`/`3` presets | Click/drag **INTAKE** brass knob or scroll wheel |
+| Fine precision mode | Hold `Shift` | Scroll wheel / gentle drag |
+| Tap dial / glass tubes | — | Click brass dial to knock needle; click U-tube columns to ripple & bubble |
+| Pause / Resume | `P` or `Esc` | **Pause** button |
+| Reset station | `R` | **Reset** button (in Pause menu) |
+| Toggle procedural audio | `M` | **Audio** button |
+| Toggle debug overlay | `` ` `` or `F3` | — |

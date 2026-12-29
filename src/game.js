@@ -31,8 +31,10 @@
         onPointerDown: (x, y) => this._handlePointerDown(x, y),
         onPointerMove: (x, y) => this._handlePointerMove(x, y),
         onPointerUp: () => {
-          this.manometer.draggingValve = false;
+          this.manometer.endPointerInteraction();
+          this._syncCursor();
         },
+        onWheel: (x, y, deltaY) => this._handleWheel(x, y, deltaY),
       });
 
       this.engine = new FM.Engine(canvas, {
@@ -72,8 +74,9 @@
 
     setState(next) {
       this.state = next;
-      this.manometer.draggingValve = false;
+      this.manometer.endPointerInteraction();
       if (next !== "playing") {
+        this.manometer.hoverComponent = null;
         this.canvas.classList.remove("is-hover-interactive");
       }
       this.hud.setState(next);
@@ -96,34 +99,78 @@
         this.toggleAudio();
       } else if (code === "KeyR" && this.state !== "title") {
         this.resetSession();
+      } else if (code === "KeyC" && this.state === "playing") {
+        this.manometer.valveTrim = 0;
+      } else if (code === "Digit1" && this.state === "playing") {
+        this.manometer.setIntakeNormalized(0.1);
+      } else if (code === "Digit2" && this.state === "playing") {
+        this.manometer.setIntakeNormalized(0.55);
+      } else if (code === "Digit3" && this.state === "playing") {
+        this.manometer.setIntakeNormalized(1.0);
       } else if (code === "Backquote" || code === "F3") {
         this.debugVisible = !this.debugVisible;
       }
     }
 
+    _syncCursor() {
+      const hover = this.state === "playing" && this.manometer.hoverComponent !== null;
+      this.canvas.classList.toggle("is-hover-interactive", hover);
+    }
+
     _handlePointerDown(x, y) {
       if (this.state !== "playing") return;
-      if (this.manometer.hitTestValve(x, y)) {
-        this.manometer.draggingValve = true;
-      }
+      this.manometer.beginPointerInteraction(x, y, this.particles, this.audio);
+      this._syncCursor();
     }
 
     _handlePointerMove(x, y) {
-      const hoverValve =
-        this.state === "playing" &&
-        (this.manometer.draggingValve || this.manometer.hitTestValve(x, y));
-      this.canvas.classList.toggle("is-hover-interactive", hoverValve);
+      if (this.state !== "playing") {
+        this.canvas.classList.remove("is-hover-interactive");
+        return;
+      }
+      this.manometer.updatePointerMove(x, y);
+      this._syncCursor();
+    }
+
+    _handleWheel(x, y, deltaY) {
+      if (this.state !== "playing") return false;
+      const comp = this.manometer.hitTestComponent(x, y);
+      const dir = deltaY < 0 ? 1 : -1;
+      if (comp === "valve") {
+        this.manometer.adjustValveTrim(dir * 0.08);
+        return true;
+      }
+      if (comp === "intake") {
+        this.manometer.adjustIntake(dir * 0.06);
+        return true;
+      }
+      if (comp === "pump" || comp === "dial") {
+        // Fine pressure nudge via mouse wheel over dial/pump
+        this.manometer.pressure = Math.max(
+          FM.CONFIG.MANOMETER.minPressure,
+          Math.min(FM.CONFIG.MANOMETER.maxPressure, this.manometer.pressure + dir * 2.5)
+        );
+        return true;
+      }
+      return false;
     }
 
     _getControls() {
       if (this.state !== "playing") {
-        return { pump: false, vent: false, dampLeft: false, dampRight: false };
+        return {
+          pump: false,
+          vent: false,
+          dampLeft: false,
+          dampRight: false,
+          precision: false,
+        };
       }
       return {
         pump: this.input.isAnyDown(["KeyW", "ArrowUp"]),
         vent: this.input.isAnyDown(["KeyS", "ArrowDown", "Space"]),
         dampLeft: this.input.isAnyDown(["KeyA", "ArrowLeft"]),
         dampRight: this.input.isAnyDown(["KeyD", "ArrowRight"]),
+        precision: this.input.isAnyDown(["ShiftLeft", "ShiftRight"]),
       };
     }
 
