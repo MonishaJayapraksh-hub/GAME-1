@@ -1,0 +1,96 @@
+/**
+ * DOM HUD & overlay controller paired with an optional canvas debug panel.
+ */
+(function (root) {
+  const FM = (root.FjordManometer = root.FjordManometer || {});
+
+  class HUDController {
+    constructor(actions = {}) {
+      this.bar = document.getElementById("hud-bar");
+      this.controlsBar = document.getElementById("controls-bar");
+      this.pressureEl = document.getElementById("hud-pressure");
+      this.tideEl = document.getElementById("hud-tide");
+      this.valveEl = document.getElementById("hud-valve");
+
+      this.overlayTitle = document.getElementById("overlay-title");
+      this.overlayPause = document.getElementById("overlay-pause");
+
+      this.btnStart = document.getElementById("btn-start");
+      this.btnResume = document.getElementById("btn-resume");
+      this.btnReset = document.getElementById("btn-reset");
+      this.btnPause = document.getElementById("btn-pause");
+      this.btnMute = document.getElementById("btn-mute");
+
+      if (this.btnStart && actions.onStart) {
+        this.btnStart.addEventListener("click", actions.onStart);
+      }
+      if (this.btnResume && actions.onResume) {
+        this.btnResume.addEventListener("click", actions.onResume);
+      }
+      if (this.btnReset && actions.onReset) {
+        this.btnReset.addEventListener("click", actions.onReset);
+      }
+      if (this.btnPause && actions.onTogglePause) {
+        this.btnPause.addEventListener("click", actions.onTogglePause);
+      }
+      if (this.btnMute && actions.onToggleMute) {
+        this.btnMute.addEventListener("click", actions.onToggleMute);
+      }
+    }
+
+    setState(state) {
+      const showTitle = state === "title";
+      const showPause = state === "paused";
+      const showHud = state === "playing" || state === "paused";
+
+      this.overlayTitle.classList.toggle("hidden", !showTitle);
+      this.overlayPause.classList.toggle("hidden", !showPause);
+      this.bar.classList.toggle("hidden", !showHud);
+      this.controlsBar.classList.toggle("hidden", state !== "playing");
+      this.btnPause.textContent = showPause ? "Resume" : "Pause";
+    }
+
+    setMutedLabel(enabled) {
+      this.btnMute.textContent = enabled ? "Audio: On" : "Audio: Off";
+    }
+
+    updateReadouts(manometer, fjord) {
+      const zone = manometer.getZone();
+      this.pressureEl.textContent = `${manometer.pressure.toFixed(1)} kPa`;
+      this.pressureEl.className = `hud-value status-${zone}`;
+
+      const sign = fjord.tideHeight >= 0 ? "+" : "";
+      this.tideEl.textContent = `${sign}${fjord.tideHeight.toFixed(2)} m`;
+      this.valveEl.textContent = `${Math.round(manometer.valveOpen * 100)}%`;
+    }
+
+    renderDebug(ctx, engine, fjord, manometer) {
+      const lines = [
+        `FPS      : ${engine.fps}`,
+        `Viewport : ${engine.width}x${engine.height} @${engine.dpr.toFixed(2)}x`,
+        `Pressure : ${manometer.pressure.toFixed(2)} kPa (${manometer.getZone()})`,
+        `Tide     : ${fjord.tideHeight.toFixed(2)} m  (surge ${fjord.surge.toFixed(2)})`,
+        `Intake   : ${(manometer.intakeDamp * 100).toFixed(0)}%`,
+        `Stability: ${manometer.stability.toFixed(1)}%`,
+      ];
+
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 16, 22, 0.78)";
+      ctx.strokeStyle = "rgba(142, 179, 189, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.fillRect(16, 78, 250, lines.length * 16 + 16);
+      ctx.strokeRect(16, 78, 250, lines.length * 16 + 16);
+
+      ctx.fillStyle = "#c8e3e8";
+      ctx.font = "12px Consolas, monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      for (let i = 0; i < lines.length; i += 1) {
+        ctx.fillText(lines[i], 26, 86 + i * 16);
+      }
+      ctx.restore();
+    }
+  }
+
+  FM.HUDController = HUDController;
+})(window);

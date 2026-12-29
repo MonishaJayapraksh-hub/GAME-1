@@ -1,0 +1,322 @@
+:root {
+  --bg-deep: #0b161d;
+  --slate-panel: rgba(13, 25, 33, 0.78);
+  --slate-border: rgba(142, 179, 189, 0.28);
+  --brass: #d4a656;
+  --brass-bright: #f0ca7d;
+  --brass-dark: #7a5824;
+  --foam: #d9eef2;
+  --mist: #9fb8c0;
+  --jade: #57c7a8;
+  --amber: #e6a947;
+  --crimson: #e05a4d;
+  --font-display: "Georgia", "Palatino Linotype", serif;
+  --font-ui: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-deep);
+  color: var(--foam);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.game-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  user-select: none;
+  background: radial-gradient(circle at 50% 20%, #183240 0%, #09131a 75%);
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Top HUD */
+.hud-bar {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.hud-group {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hud-stat {
+  min-width: 112px;
+  padding: 8px 13px;
+  border-radius: 6px;
+  background: var(--slate-panel);
+  border: 1px solid var(--slate-border);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px);
+}
+
+.hud-label {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--mist);
+  margin-bottom: 2px;
+}
+
+.hud-value {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--foam);
+}
+
+.hud-value.status-safe {
+  color: var(--jade);
+}
+
+.hud-value.status-warn {
+  color: var(--amber);
+}
+
+.hud-value.status-danger {
+  color: var(--crimson);
+}
+
+.hud-actions {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.icon-btn {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--slate-border);
+  background: var(--slate-panel);
+  color: var(--foam);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: border-color 140ms ease, background 140ms ease, transform 100ms ease;
+}
+
+.icon-btn:hover {
+  border-color: var(--brass);
+  background: rgba(24, 42, 54, 0.9);
+}
+
+.icon-btn:active {
+  transform: translateY(1px);
+}
+
+/* Bottom controls bar */
+.controls-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(9, 19, 26, 0.66);
+  border: 1px solid rgba(142, 179, 189, 0.2);
+  color: var(--mist);
+  font-size: 12px;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  z-index: 10;
+  white-space: nowrap;
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--foam);
+}
+
+/* Overlays */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 45%, rgba(9, 19, 26, 0.28), rgba(6, 13, 18, 0.72));
+  z-index: 20;
+}
+
+.overlay-card {
+  max-width: 470px;
+  width: 100%;
+  padding: 32px 34px;
+  border-radius: 10px;
+  text-align: center;
+  background: rgba(11, 22, 30, 0.84);
+  border: 1px solid rgba(212, 166, 86, 0.42);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(240, 202, 125, 0.2);
+  backdrop-filter: blur(10px);
+}
+
+.overlay-card.compact {
+  max-width: 340px;
+  padding: 26px 28px;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: var(--brass);
+}
+
+.title {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-size: 32px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: var(--foam);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
+}
+
+.title.small {
+  font-size: 22px;
+  margin-bottom: 18px;
+}
+
+.subtitle {
+  margin: 0 0 24px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #b7ccd3;
+}
+
+.overlay-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.primary-btn,
+.secondary-btn {
+  padding: 11px 24px;
+  border-radius: 6px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 110ms ease, filter 140ms ease, border-color 140ms ease;
+}
+
+.primary-btn {
+  color: #141008;
+  border: 1px solid var(--brass-bright);
+  background: linear-gradient(180deg, #ecc575 0%, #c6933f 100%);
+  box-shadow: 0 6px 20px rgba(212, 166, 86, 0.25);
+}
+
+.primary-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.secondary-btn {
+  color: var(--foam);
+  border: 1px solid var(--slate-border);
+  background: rgba(20, 36, 46, 0.85);
+}
+
+.secondary-btn:hover {
+  border-color: var(--brass);
+}
+
+.hint {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--mist);
+}
+
+@media (max-width: 640px) {
+  .hud-bar {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hud-stat {
+    min-width: 0;
+    flex: 1 1 0;
+    padding: 6px 8px;
+  }
+
+  .hud-value {
+    font-size: 13px;
+  }
+
+  .hud-actions {
+    justify-content: flex-end;
+  }
+
+  .controls-bar {
+    display: none;
+  }
+
+  .overlay-card {
+    padding: 24px 20px;
+  }
+
+  .title {
+    font-size: 25px;
+  }
+}

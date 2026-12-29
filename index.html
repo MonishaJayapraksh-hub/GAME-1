@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Fjord Manometer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-shell" class="game-shell">
+    <canvas id="game-canvas" aria-label="Fjord Manometer game canvas"></canvas>
+
+    <!-- Minimal top HUD bar (shown while active) -->
+    <header id="hud-bar" class="hud-bar hidden" aria-live="polite">
+      <div class="hud-group">
+        <div class="hud-stat">
+          <span class="hud-label">PRESSURE</span>
+          <span id="hud-pressure" class="hud-value">0.0 kPa</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">TIDE</span>
+          <span id="hud-tide" class="hud-value">+0.00 m</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">VALVE</span>
+          <span id="hud-valve" class="hud-value">0%</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle Audio">
+          Audio: Off
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause (P / Esc)" aria-label="Pause">
+          Pause
+        </button>
+      </div>
+    </header>
+
+    <!-- Bottom control legend (shown while active) -->
+    <footer id="controls-bar" class="controls-bar hidden">
+      <span><kbd>W</kbd>/<kbd>↑</kbd> Pressurize</span>
+      <span><kbd>S</kbd>/<kbd>↓</kbd> or <kbd>Space</kbd> Vent Valve</span>
+      <span><kbd>A</kbd>/<kbd>D</kbd> Dampen Intake</span>
+      <span><kbd>R</kbd> Reset</span>
+      <span><kbd>`</kbd> Debug</span>
+    </footer>
+
+    <!-- Title overlay -->
+    <section id="overlay-title" class="overlay">
+      <div class="overlay-card">
+        <p class="eyebrow">HYDRO-PRESSURE STATION 04</p>
+        <h1 class="title">FJORD MANOMETER</h1>
+        <p class="subtitle">
+          Monitor tidal surges along the basalt narrows, balance the twin-column
+          manometer, and keep the station pressure inside the green band.
+        </p>
+        <button id="btn-start" class="primary-btn" type="button">Enter Station</button>
+        <p class="hint">or press <kbd>Enter</kbd> / <kbd>Space</kbd></p>
+      </div>
+    </section>
+
+    <!-- Pause overlay -->
+    <section id="overlay-pause" class="overlay hidden">
+      <div class="overlay-card compact">
+        <p class="eyebrow">STATION PAUSED</p>
+        <h2 class="title small">HOLDING PRESSURE</h2>
+        <div class="overlay-actions">
+          <button id="btn-resume" class="primary-btn" type="button">Resume</button>
+          <button id="btn-reset" class="secondary-btn" type="button">Reset</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Ordered classic scripts so index.html works over both file:// and HTTP servers -->
+  <script src="src/config.js"></script>
+  <script src="src/core/engine.js"></script>
+  <script src="src/core/input.js"></script>
+  <script src="src/core/audio.js"></script>
+  <script src="src/world/particles.js"></script>
+  <script src="src/world/fjord.js"></script>
+  <script src="src/world/manometer.js"></script>
+  <script src="src/ui/hud.js"></script>
+  <script src="src/game.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>
