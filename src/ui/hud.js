@@ -159,33 +159,41 @@
       this.btnMute.textContent = enabled ? "Audio: On" : "Audio: Off";
     }
 
+    _setText(el, text) {
+      if (el && el.textContent !== text) el.textContent = text;
+    }
+
+    _setClass(el, cls) {
+      if (el && el.className !== cls) el.className = cls;
+    }
+
     updateReadouts(manometer, fjord, dualState, challengeTimeLeft) {
       const zone = manometer.getZone();
       const floeArrow = manometer.floeRate > 0.35 ? " ▲" : manometer.floeRate < -0.35 ? " ▼" : "";
       const glcArrow = manometer.glacierRate > 0.35 ? " ▲" : manometer.glacierRate < -0.35 ? " ▼" : "";
 
-      this.pressureEl.textContent = `${manometer.pressure.toFixed(1)} kPa${floeArrow}`;
-      this.pressureEl.className = `hud-value status-${zone}`;
+      this._setText(this.pressureEl, `${manometer.pressure.toFixed(1)} kPa${floeArrow}`);
+      this._setClass(this.pressureEl, `hud-value status-${zone}`);
 
-      if (this.glacierEl) {
-        this.glacierEl.textContent = `${manometer.glacierPressure.toFixed(1)} kPa${glcArrow}`;
-      }
+      this._setText(this.glacierEl, `${manometer.glacierPressure.toFixed(1)} kPa${glcArrow}`);
 
       if (this.timerEl) {
         if (typeof challengeTimeLeft === "number") {
           const secs = Math.max(0, Math.ceil(challengeTimeLeft));
           const m = Math.floor(secs / 60);
           const s = secs % 60;
-          this.timerEl.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-          this.timerEl.className =
+          this._setText(this.timerEl, `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`);
+          this._setClass(
+            this.timerEl,
             secs <= 10
               ? "hud-value status-danger"
               : secs <= 20
                 ? "hud-value status-warn"
-                : "hud-value";
+                : "hud-value"
+          );
         } else {
-          this.timerEl.textContent = "--:--";
-          this.timerEl.className = "hud-value";
+          this._setText(this.timerEl, "--:--");
+          this._setClass(this.timerEl, "hud-value");
         }
       }
 
@@ -235,10 +243,12 @@
       if (this.warningBannerEl) {
         const warning = manometer.getSafetyWarning();
         if (warning.level === "safe") {
-          this.warningBannerEl.classList.add("hidden");
+          if (!this.warningBannerEl.classList.contains("hidden")) {
+            this.warningBannerEl.classList.add("hidden");
+          }
         } else {
-          this.warningBannerEl.textContent = warning.message;
-          this.warningBannerEl.className = `warning-banner level-${warning.level}`;
+          this._setText(this.warningBannerEl, warning.message);
+          this._setClass(this.warningBannerEl, `warning-banner level-${warning.level}`);
         }
       }
     }
