@@ -511,12 +511,14 @@
       this.glacierPressure += (glacierTarget - this.glacierPressure) * Math.min(1, dt * 1.4);
       this.glacierPressure = clamp(this.glacierPressure, cfg.minPressure, cfg.maxPressure);
 
-      // FLOE chamber pressure driven by live fjord tide, iceberg wake surges & player controls
+      // FLOE chamber pressure driven by live fjord tide, iceberg wakes, calving waves & player controls
       const icebergSurge = (fjord.icebergImpact || 0) * 18 * this.intakeDamp;
+      const calvingWave = (fjord.calvingSurge || 0) * 14 * this.intakeDamp;
       const fjordTarget =
         cfg.ambientPressureBase +
         fjord.tideHeight * cfg.tidePressureFactor * this.intakeDamp +
-        icebergSurge;
+        icebergSurge +
+        calvingWave;
       this.pressure += (fjordTarget - this.pressure) * cfg.naturalDecay * this.intakeDamp * dt;
 
       if (this.pumpAmount > 0.01) {

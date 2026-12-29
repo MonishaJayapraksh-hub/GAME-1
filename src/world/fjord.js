@@ -20,6 +20,10 @@
       this.windFactor = 0.25;
       this.icebergImpact = 0; // active surge impulse when an iceberg crosses the intake
       this.icebergWarning = false;
+      this.calvingTimer = 9;
+      this.calvingBlocks = [];
+      this.calvingSplashes = [];
+      this.calvingSurge = 0;
 
       // Deterministic stars for upper polar sky
       this.stars = [];
@@ -123,6 +127,46 @@
       }
       this.icebergWarning = channelWarn;
       this.icebergImpact += (channelImpact - this.icebergImpact) * Math.min(1, dt * 4);
+
+      // Periodic glacier calving events sending falling ice blocks & shockwave surges
+      this.calvingTimer -= dt;
+      if (this.calvingTimer <= 0) {
+        this.calvingTimer = 11 + Math.random() * 9;
+        this.triggerCalving();
+      }
+
+      for (let i = this.calvingBlocks.length - 1; i >= 0; i -= 1) {
+        const blk = this.calvingBlocks[i];
+        blk.vy += 1.65 * dt;
+        blk.uY += blk.vy * dt;
+        blk.rot += blk.vRot * dt;
+        if (blk.uY >= 1.0) {
+          this.calvingSplashes.push({ uX: blk.uX, life: 0, maxLife: 1.35, size: blk.size });
+          this.calvingSurge = Math.min(1.6, this.calvingSurge + 0.95);
+          this.surge = Math.min(FM.CONFIG.FJORD.surgeStrengthMax, this.surge + 0.85);
+          this.calvingBlocks.splice(i, 1);
+        }
+      }
+
+      for (let i = this.calvingSplashes.length - 1; i >= 0; i -= 1) {
+        const sp = this.calvingSplashes[i];
+        sp.life += dt;
+        if (sp.life >= sp.maxLife) {
+          this.calvingSplashes.splice(i, 1);
+        }
+      }
+      this.calvingSurge *= Math.pow(0.45, dt);
+    }
+
+    triggerCalving() {
+      this.calvingBlocks.push({
+        uX: 0.34 + Math.random() * 0.32,
+        uY: 0.78 + Math.random() * 0.05,
+        vy: 0.08,
+        size: 10 + Math.random() * 10,
+        rot: Math.random() * Math.PI,
+        vRot: (Math.random() - 0.5) * 2.4,
+      });
     }
 
     hitTestIceberg(x, y, width, height, viewport) {
@@ -444,6 +488,44 @@
       mist.addColorStop(1, "rgba(222, 244, 252, 0)");
       ctx.fillStyle = mist;
       ctx.fillRect(leftX - 80, snoutBotY - 34, wallWidth + 160, 52);
+
+      // Falling calving ice blocks
+      for (let i = 0; i < this.calvingBlocks.length; i += 1) {
+        const blk = this.calvingBlocks[i];
+        const bx = blk.uX * width;
+        const by = blk.uY * horizonY;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(blk.rot);
+        ctx.fillStyle = "#dcf6ff";
+        ctx.fillRect(-blk.size * 0.5, -blk.size * 0.5, blk.size, blk.size * 0.85);
+        ctx.fillStyle = "#5ba4be";
+        ctx.fillRect(-blk.size * 0.5, 0, blk.size, blk.size * 0.35);
+        ctx.restore();
+      }
+
+      // Expanding splash rings & icy plume where calving blocks hit the water
+      for (let i = 0; i < this.calvingSplashes.length; i += 1) {
+        const sp = this.calvingSplashes[i];
+        const t = sp.life / sp.maxLife;
+        const sx = sp.uX * width;
+        const sy = snoutBotY;
+        const a = (1 - t) * 0.68;
+
+        ctx.save();
+        ctx.strokeStyle = `rgba(228, 248, 255, ${a})`;
+        ctx.lineWidth = 2.2 * (1 - t) + 0.6;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, (14 + t * 72), (3 + t * 12), 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const plumeH = Math.sin(t * Math.PI) * (sp.size * 3.1);
+        ctx.fillStyle = `rgba(228, 248, 255, ${a * 0.6})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy - plumeH * 0.45, sp.size * (0.9 + t * 0.9), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     _drawMidFjordWalls(ctx, width, horizonY, P) {
