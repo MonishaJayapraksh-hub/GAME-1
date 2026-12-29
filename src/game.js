@@ -357,6 +357,17 @@
       const dangerFactor = zone === "danger" ? 1 : zone === "warn" ? 0.4 : 0;
       this.audio.update(this.fjord.tideNormalized, this.manometer.valveOpen, dangerFactor);
 
+      // Periodic subtle warning chime when entering critical redline zone
+      if (zone === "danger" && !this.manometer.blowout) {
+        this.redlineBeepTimer = (this.redlineBeepTimer || 0) - dt;
+        if (this.redlineBeepTimer <= 0) {
+          this.redlineBeepTimer = 0.85;
+          this.audio.playDialTap();
+        }
+      } else {
+        this.redlineBeepTimer = 0;
+      }
+
       // Simultaneous Dual Target balancing with decay & tight countdown timer
       const floeOk = this.manometer.pressure >= 42 && this.manometer.pressure <= 60;
       const glcOk = this.manometer.glacierPressure >= 56 && this.manometer.glacierPressure <= 74;

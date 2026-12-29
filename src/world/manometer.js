@@ -447,6 +447,20 @@
               : "DANGER: FLOE PRESSURE TOO LOW — PUMP TO STABILIZE",
         };
       }
+      if (this.pressure >= cfg.warnBandHigh - 8) {
+        const margin = Math.max(0, Math.round(cfg.warnBandHigh - this.pressure));
+        return {
+          level: "warn",
+          message: `REDLINE PROXIMITY: +${margin} kPa TO HIGH LIMIT — PREPARE TO VENT`,
+        };
+      }
+      if (this.pressure <= cfg.warnBandLow + 8) {
+        const margin = Math.max(0, Math.round(this.pressure - cfg.warnBandLow));
+        return {
+          level: "warn",
+          message: `REDLINE PROXIMITY: ${margin} kPa ABOVE LOW LIMIT — PREPARE TO PUMP`,
+        };
+      }
       if (this.glacierUnsafe) {
         return {
           level: "warn",
