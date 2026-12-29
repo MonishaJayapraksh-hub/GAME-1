@@ -85,10 +85,26 @@
       }
     }
 
-    setCompleteVisible(visible, manometer) {
+    setCompleteVisible(visible, manometer, resultMeta) {
       if (!this.overlayComplete) return;
       this.overlayComplete.classList.toggle("hidden", !visible);
       if (visible && this.completeSummaryEl && manometer) {
+        const eyebrow = this.overlayComplete.querySelector(".eyebrow");
+        const title = this.overlayComplete.querySelector(".title");
+        const isLoss = resultMeta && resultMeta.outcome === "lose";
+        if (eyebrow) {
+          eyebrow.textContent =
+            (resultMeta && resultMeta.eyebrow) || (isLoss ? "STATION FAILURE" : "LEVEL COMPLETE");
+          eyebrow.style.color = isLoss ? "#e05a4d" : "#d4a656";
+        }
+        if (title) {
+          title.textContent =
+            (resultMeta && resultMeta.title) ||
+            (isLoss ? (manometer.blowoutReason || "PRESSURE LOST") : "STATION STABILIZED");
+        }
+        if (this.btnCompleteContinue) {
+          this.btnCompleteContinue.classList.toggle("hidden", isLoss);
+        }
         this.completeSummaryEl.textContent =
           `Score: ${Math.round(manometer.levelScore)} pts  ·  Best Balance: ${manometer.bestBalanceTime.toFixed(1)}s  ·  Stability: ${Math.round(manometer.stability)}%`;
       }

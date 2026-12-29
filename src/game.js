@@ -349,8 +349,22 @@
 
       if (!this.tutorialMode && this.manometer.level1Complete && !this.completeShown) {
         this.completeShown = true;
-        this.hud.setCompleteVisible(true, this.manometer);
+        this.hud.setCompleteVisible(true, this.manometer, {
+          outcome: "win",
+          eyebrow: "LEVEL 1 COMPLETE",
+          title: "STATION STABILIZED",
+        });
         this.audio.playDialTap();
+      }
+
+      if (!this.tutorialMode && this.manometer.blowout && !this.completeShown) {
+        this.completeShown = true;
+        this.hud.setCompleteVisible(true, this.manometer, {
+          outcome: "lose",
+          eyebrow: "STATION FAILURE",
+          title: this.manometer.blowoutReason || "PRESSURE BLOWOUT",
+        });
+        this.audio.playPumpThump();
       }
 
       const zone = this.manometer.getZone();
@@ -379,7 +393,11 @@
           if (this.dualHoldTime >= this.dualGoalSec) {
             this.dualComplete = true;
             this.completeShown = true;
-            this.hud.setCompleteVisible(true, this.manometer);
+            this.hud.setCompleteVisible(true, this.manometer, {
+              outcome: "win",
+              eyebrow: "DUAL TARGET COMPLETE",
+              title: "BOTH LANES BALANCED",
+            });
             this.audio.playDialTap();
           }
         } else {
