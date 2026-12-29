@@ -96,6 +96,10 @@
       warnBandHigh: 90,
       ambientPressureBase: 46,
       tidePressureFactor: 14,     // kPa per meter of tide
+      glacierBasePressure: 54,    // baseline glacier head-tank pressure
+      glacierMeltFactor: 9,       // kPa modulation from glacier surge/melt
+      glacierPeriodSeconds: 26,
+      diffScaleMax: 60,           // ±kPa full span on U-tube differential scale
       pumpRate: 44,               // kPa/s when pressing W/Up
       ventRate: 58,               // kPa/s at 100% valve open
       naturalDecay: 0.35,         // subtle passive drift toward fjord baseline
@@ -115,7 +119,7 @@
       maxSnowFar: 65,
       maxSnowNear: 40,
       maxSteam: 85,
-      maxBubbles: 26,
+      maxBubbles: 42,
     },
   };
 })(window);

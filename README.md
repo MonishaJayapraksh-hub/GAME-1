@@ -39,7 +39,7 @@ No build step is required. All scripts use the `window.FjordManometer` namespace
 | Clear valve trim | `C` | Scroll down over valve wheel |
 | Dampen / open intake | `A` / `D`, `←` / `→`, or `1`/`2`/`3` presets | Click/drag **INTAKE** brass knob or scroll wheel |
 | Fine precision mode | Hold `Shift` | Scroll wheel / gentle drag |
-| Tap dial / glass tubes | — | Click brass dial to knock needle; click U-tube columns to ripple & bubble |
+| Tap tanks / dial / glass tubes | — | Click **GLACIER**/**FLOE** tanks to slosh & bubble, dial to knock needle, U-tube columns to ripple |
 | Pause / Resume | `P` or `Esc` | **Pause** button |
 | Reset station | `R` | **Reset** button (in Pause menu) |
 | Toggle procedural audio | `M` | **Audio** button |

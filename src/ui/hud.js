@@ -71,10 +71,11 @@
         `Viewport : ${engine.width}x${engine.height} @${engine.dpr.toFixed(2)}x`,
         `Layout   : env ${vp.envScale.toFixed(2)}x | stn ${manometer.layout.scale.toFixed(2)}x`,
         `SafeArea : top ${vp.safeTop} / bot ${vp.safeBottom} (${vp.isPortrait ? "port" : "land"})`,
-        `Pressure : ${manometer.pressure.toFixed(2)} kPa (${manometer.getZone()})`,
+        `GLACIER  : ${manometer.glacierPressure.toFixed(1)} kPa`,
+        `FLOE     : ${manometer.pressure.toFixed(1)} kPa (${manometer.getZone()})`,
+        `Delta P  : ${(manometer.deltaP >= 0 ? "+" : "") + manometer.deltaP.toFixed(1)} kPa`,
         `Tide     : ${fjord.tideHeight.toFixed(2)} m  (surge ${fjord.surge.toFixed(2)})`,
-        `Intake   : ${(manometer.intakeDamp * 100).toFixed(0)}%`,
-        `Stability: ${manometer.stability.toFixed(1)}%`,
+        `Intake   : ${(manometer.intakeDamp * 100).toFixed(0)}%  | Stab: ${manometer.stability.toFixed(0)}%`,
       ];
 
       ctx.save();

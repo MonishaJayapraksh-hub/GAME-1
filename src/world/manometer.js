@@ -1,9 +1,9 @@
 /**
- * Central Fjord Manometer station:
- * iron/slate mounting plate, twin-column glass U-tube liquid manometer,
- * intake pipe connected to the fjord, damped analog brass dial,
- * interactive steam release valve wheel, draggable intake baffle slider,
- * manual brass pump button, and station stability readout.
+ * Glacier–Floe Manometer Assembly:
+ * Connected vertical GLACIER cryo-pressure tank and FLOE chamber pressure tank
+ * linked via top & bottom brass manifold pipes to a central twin-column glass
+ * U-tube differential manometer, flanked by the analog brass dial, intake baffle
+ * slider, manual pump plunger, and interactive steam vent valve wheel.
  */
 (function (root) {
   const FM = (root.FjordManometer = root.FjordManometer || {});
@@ -12,54 +12,92 @@
     return Math.max(lo, Math.min(hi, v));
   }
 
-  // Canonical local-space hit regions inside the 360x310 station plate
+  // Canonical local-space geometry inside the 520x310 hydro-engineering deck
   const LOCAL = {
-    plateW: 360,
+    plateW: 520,
     plateH: 310,
-    dial: { x: 72, y: -42, r: 78 },
-    utube: { x: -126, y: -102, w: 100, h: 196 },
-    valve: { x: 108, y: 74, r: 29 },
-    intake: { x: -2, y: 68, w: 66, h: 10 },
-    pump: { x: -2, y: 92, w: 66, h: 24 },
-    ventNozzle: { x: 149, y: -134 },
+    glacierTank: { cx: -204, w: 64, bodyTop: -82, bodyBot: 64, domeR: 15 },
+    floeTank: { cx: 10, w: 64, bodyTop: -82, bodyBot: 64, domeR: 15 },
+    utube: {
+      leftCx: -124,
+      rightCx: -68,
+      midCx: -96,
+      tubeW: 26,
+      topY: -90,
+      botY: 66,
+      bridgeY: 84,
+      hitX: -142,
+      hitY: -102,
+      hitW: 92,
+      hitH: 196,
+    },
+    dial: { x: 162, y: -46, r: 62, bezelR: 70 },
+    intake: { x: 92, y: 58, w: 68, h: 10 },
+    pump: { x: 92, y: 82, w: 68, h: 24 },
+    valve: { x: 206, y: 72, r: 28 },
+    ventNozzle: { x: 233, y: -134 },
   };
 
   class ManometerStation {
     constructor() {
-      this.layout = { cx: 0, cy: 0, scale: 1, valveX: 0, valveY: 0, valveR: 29, ventX: 0, ventY: 0 };
+      this.layout = {
+        cx: 0,
+        cy: 0,
+        scale: 1,
+        plateW: LOCAL.plateW,
+        plateH: LOCAL.plateH,
+        valveX: 0,
+        valveY: 0,
+        valveR: LOCAL.valve.r,
+        ventX: 0,
+        ventY: 0,
+      };
       this.reset();
     }
 
     reset() {
       const cfg = FM.CONFIG.MANOMETER;
-      this.pressure = cfg.targetPressure;
+      this.pressure = cfg.targetPressure;        // FLOE / Station pressure (kPa)
+      this.glacierPressure = cfg.glacierBasePressure; // GLACIER tank pressure (kPa)
+      this.deltaP = this.pressure - this.glacierPressure;
+
       this.needlePressure = cfg.targetPressure;
       this.needleVel = 0;
 
-      // Differential column heights (normalized 0..1)
-      this.leftCol = 0.45;
+      // Hydrostatic differential U-tube columns (leftCol + rightCol = 1.0)
+      this.leftCol = 0.5;
       this.leftVel = 0;
-      this.rightCol = 0.45;
+      this.rightCol = 0.5;
       this.rightVel = 0;
 
-      this.valveOpen = 0;         // current actual opening 0..1
-      this.valveTrim = 0;         // wheel/drag steady setpoint 0..1
+      // Tank sight-glass levels (normalized 0..1)
+      this.glacierLevel = 0.45;
+      this.glacierLevelVel = 0;
+      this.floeLevel = 0.45;
+      this.floeLevelVel = 0;
+
+      this.valveOpen = 0;
+      this.valveTrim = 0;
       this.valveAngle = 0;
-      this.intakeDamp = 0.72;     // 0.25..1.0
-      this.stability = 100;       // 0..100%
+      this.intakeDamp = 0.72;
+      this.stability = 100;
       this.warningPulse = 0;
       this.bubbleTimer = 0;
       this.meniscusPhase = 0;
+      this.flowPhase = 0;
+      this.time = 0;
 
       // Interactive pointer/hover state
-      this.hoverComponent = null; // "valve" | "intake" | "pump" | "dial" | "utube" | null
+      this.hoverComponent = null;
       this.activeComponent = null;
       this.draggingValve = false;
       this.dragStartY = 0;
       this.dragStartTrim = 0;
-      this.pumpPressed = 0;       // visual 0..1 depression animation
-      this.dialTapFlash = 0;      // visual 0..1 glass tap ring flash
-      this.utubeRipple = 0;       // visual impulse on liquid meniscus
+      this.pumpPressed = 0;
+      this.dialTapFlash = 0;
+      this.utubeRipple = 0;
+      this.glacierRipple = 0;
+      this.floeRipple = 0;
     }
 
     computeLayout(width, height, viewport) {
@@ -71,18 +109,18 @@
       const safeH = viewport ? viewport.safeHeight : Math.max(1, height - safeTop - safeBottom);
 
       const isPortrait = viewport ? viewport.isPortrait : height > width;
-      const maxScaleW = safeW / (plateBaseW + 24);
+      const maxScaleW = safeW / (plateBaseW + 18);
       const maxScaleH = safeH / (plateBaseH + 22);
       const vistaTargetScale = isPortrait
-        ? Math.min(safeW / (plateBaseW + 44), height / 690)
-        : Math.min(width / 1080, height / 690);
-      const scale = clamp(Math.min(maxScaleW, maxScaleH, vistaTargetScale), 0.48, 1.12);
+        ? Math.min(safeW / (plateBaseW + 18), height / 680)
+        : Math.min(width / 1180, height / 690);
+      const scale = clamp(Math.min(maxScaleW, maxScaleH, vistaTargetScale), 0.46, 1.12);
 
       const plateW = plateBaseW * scale;
       const plateH = plateBaseH * scale;
       const cx = width * 0.5;
 
-      const idealCy = height * 0.65;
+      const idealCy = height * 0.66;
       const minCy = safeTop + plateH * 0.5 + 6;
       const maxCy = height - safeBottom - plateH * 0.5 - 6;
       const cy = maxCy >= minCy ? clamp(idealCy, minCy, maxCy) : safeTop + safeH * 0.5;
@@ -114,16 +152,16 @@
       const p = this.screenToLocal(x, y);
 
       // 1. Vent valve wheel
-      if (Math.hypot(p.x - LOCAL.valve.x, p.y - LOCAL.valve.y) <= LOCAL.valve.r * 1.32) {
+      if (Math.hypot(p.x - LOCAL.valve.x, p.y - LOCAL.valve.y) <= LOCAL.valve.r * 1.3) {
         return "valve";
       }
 
-      // 2. Intake baffle slider track + generous touch padding
+      // 2. Intake baffle slider
       if (
         p.x >= LOCAL.intake.x - 10 &&
         p.x <= LOCAL.intake.x + LOCAL.intake.w + 10 &&
-        p.y >= LOCAL.intake.y - 16 &&
-        p.y <= LOCAL.intake.y + 16
+        p.y >= LOCAL.intake.y - 14 &&
+        p.y <= LOCAL.intake.y + 14
       ) {
         return "intake";
       }
@@ -139,18 +177,36 @@
       }
 
       // 4. Analog brass pressure dial
-      if (Math.hypot(p.x - LOCAL.dial.x, p.y - LOCAL.dial.y) <= LOCAL.dial.r + 6) {
+      if (Math.hypot(p.x - LOCAL.dial.x, p.y - LOCAL.dial.y) <= LOCAL.dial.bezelR + 2) {
         return "dial";
       }
 
       // 5. Glass U-tube columns
-      if (
-        p.x >= LOCAL.utube.x &&
-        p.x <= LOCAL.utube.x + LOCAL.utube.w &&
-        p.y >= LOCAL.utube.y &&
-        p.y <= LOCAL.utube.y + LOCAL.utube.h
-      ) {
+      const u = LOCAL.utube;
+      if (p.x >= u.hitX && p.x <= u.hitX + u.hitW && p.y >= u.hitY && p.y <= u.hitY + u.hitH) {
         return "utube";
+      }
+
+      // 6. Glacier pressure tank
+      const gt = LOCAL.glacierTank;
+      if (
+        p.x >= gt.cx - gt.w / 2 &&
+        p.x <= gt.cx + gt.w / 2 &&
+        p.y >= gt.bodyTop - gt.domeR &&
+        p.y <= gt.bodyBot + gt.domeR
+      ) {
+        return "glacierTank";
+      }
+
+      // 7. Floe chamber pressure tank
+      const ft = LOCAL.floeTank;
+      if (
+        p.x >= ft.cx - ft.w / 2 &&
+        p.x <= ft.cx + ft.w / 2 &&
+        p.y >= ft.bodyTop - ft.domeR &&
+        p.y <= ft.bodyBot + ft.domeR
+      ) {
+        return "floeTank";
       }
 
       return null;
@@ -199,17 +255,21 @@
       }
 
       if (comp === "pump") {
-        this.pressure = clamp(this.pressure + 4.5, FM.CONFIG.MANOMETER.minPressure, FM.CONFIG.MANOMETER.maxPressure);
+        this.pressure = clamp(
+          this.pressure + 4.5,
+          FM.CONFIG.MANOMETER.minPressure,
+          FM.CONFIG.MANOMETER.maxPressure
+        );
+        this.floeLevelVel += 0.35;
         if (particles) {
-          particles.emitBubble("right", 0.3 + Math.random() * 0.4);
-          particles.emitBubble("right", 0.3 + Math.random() * 0.4);
+          particles.emitBubble("floe", Math.random());
+          particles.emitBubble("right", Math.random());
         }
         if (audio) audio.playPumpThump();
         return comp;
       }
 
       if (comp === "dial") {
-        // Classic analog gauge glass tap sends a crisp wobble through the needle
         const impulse = (Math.random() < 0.5 ? -1 : 1) * (160 + Math.random() * 90);
         this.needleVel += impulse;
         this.dialTapFlash = 1.0;
@@ -219,13 +279,39 @@
 
       if (comp === "utube") {
         const local = this.screenToLocal(x, y);
-        const tube = local.x < -76 ? "left" : "right";
+        const tube = local.x < LOCAL.utube.midCx ? "left" : "right";
         this.utubeRipple = 1.0;
-        if (tube === "left") this.leftVel += (Math.random() < 0.5 ? -0.9 : 0.9);
-        else this.rightVel += (Math.random() < 0.5 ? -0.9 : 0.9);
+        const kick = (Math.random() < 0.5 ? -1 : 1) * 0.75;
+        this.leftVel += tube === "left" ? kick : -kick;
         if (particles) {
           for (let i = 0; i < 5; i += 1) {
             particles.emitBubble(tube, Math.random());
+          }
+        }
+        if (audio) audio.playGlassPing();
+        return comp;
+      }
+
+      if (comp === "glacierTank") {
+        this.glacierRipple = 1.0;
+        this.glacierLevelVel += (Math.random() < 0.5 ? -1 : 1) * 0.65;
+        this.leftVel -= 0.55; // small pressure wave into GLC leg
+        if (particles) {
+          for (let i = 0; i < 6; i += 1) {
+            particles.emitBubble("glacier", Math.random());
+          }
+        }
+        if (audio) audio.playGlassPing();
+        return comp;
+      }
+
+      if (comp === "floeTank") {
+        this.floeRipple = 1.0;
+        this.floeLevelVel += (Math.random() < 0.5 ? -1 : 1) * 0.65;
+        this.leftVel += 0.55; // small pressure wave into FLO leg
+        if (particles) {
+          for (let i = 0; i < 6; i += 1) {
+            particles.emitBubble("floe", Math.random());
           }
         }
         if (audio) audio.playGlassPing();
@@ -243,7 +329,6 @@
       }
 
       if (this.activeComponent === "valve") {
-        // Dragging up/down smoothly throttles the valve trim if dragged beyond 6px
         const dy = this.dragStartY - y;
         if (Math.abs(dy) > 6) {
           this.valveTrim = clamp(this.dragStartTrim + dy / 110, 0, 1);
@@ -280,8 +365,8 @@
     update(dt, fjord, controls, particles) {
       const cfg = FM.CONFIG.MANOMETER;
       const rateScale = controls.precision ? 0.4 : 1.0;
+      this.time += dt;
 
-      // Intake baffle adjustment (A/← reduces surge sensitivity, D/→ opens intake)
       if (controls.dampLeft) {
         this.intakeDamp = clamp(
           this.intakeDamp - dt * 0.85 * rateScale,
@@ -297,58 +382,73 @@
         );
       }
 
-      // Valve opening combines steady wheel/drag trim and active hold (Space/S/↓ or holding valve)
       const holdValve = controls.vent || this.draggingValve;
       const keyValveTarget = controls.vent ? (controls.precision ? 0.48 : 1.0) : 0;
       const targetValve = Math.max(this.valveTrim, holdValve ? Math.max(keyValveTarget, 1.0) : 0);
       this.valveOpen += (targetValve - this.valveOpen) * Math.min(1, dt * 10);
       this.valveAngle += this.valveOpen * dt * 6.5;
 
-      // Manual pump button active via W/↑ or pressing the brass button
       const pumping = controls.pump || this.activeComponent === "pump";
       this.pumpPressed += ((pumping ? 1 : 0) - this.pumpPressed) * Math.min(1, dt * 18);
 
-      // Baseline pressure driven by live fjord tide & surges
+      // GLACIER head-tank pressure: slow meltwater wave + glacial surge coupling
+      const meltWave =
+        Math.sin((this.time * Math.PI * 2) / cfg.glacierPeriodSeconds) * cfg.glacierMeltFactor;
+      const glacierTarget =
+        cfg.glacierBasePressure + meltWave + fjord.surge * 8.5 * (0.4 + 0.6 * this.intakeDamp);
+      this.glacierPressure += (glacierTarget - this.glacierPressure) * Math.min(1, dt * 1.4);
+      this.glacierPressure = clamp(this.glacierPressure, cfg.minPressure, cfg.maxPressure);
+
+      // FLOE chamber pressure driven by live fjord tide & player controls
       const fjordTarget =
         cfg.ambientPressureBase + fjord.tideHeight * cfg.tidePressureFactor * this.intakeDamp;
-
-      // Passive equalization toward fjord intake pressure
       this.pressure += (fjordTarget - this.pressure) * cfg.naturalDecay * this.intakeDamp * dt;
 
-      // Active pump & release valve
       if (pumping) {
         this.pressure += cfg.pumpRate * rateScale * dt;
       }
       if (this.valveOpen > 0.02) {
         this.pressure -= cfg.ventRate * this.valveOpen * dt;
       }
-
       this.pressure = clamp(this.pressure, cfg.minPressure, cfg.maxPressure);
 
-      // Spring-damper analog needle physics
+      // Differential pressure ΔP = FLOE - GLACIER
+      this.deltaP = this.pressure - this.glacierPressure;
+
+      // Spring-damper analog needle tracks FLOE/station pressure
       const needleErr = this.pressure - this.needlePressure;
-      const needleAccel =
-        needleErr * cfg.needleStiffness - this.needleVel * cfg.needleDamping;
+      const needleAccel = needleErr * cfg.needleStiffness - this.needleVel * cfg.needleDamping;
       this.needleVel += needleAccel * dt;
       this.needlePressure += this.needleVel * dt;
 
-      // Twin-column U-tube physics
-      const leftTarget = clamp((fjordTarget - cfg.minPressure) / cfg.maxPressure, 0.08, 0.94);
-      const rightTarget = clamp((this.pressure - cfg.minPressure) / cfg.maxPressure, 0.08, 0.94);
-
+      // True differential U-tube hydrostatics (conserves total liquid volume: left + right = 1)
+      // Higher FLOE pressure pushes the right (FLO) leg down and lifts the left (GLC) leg up.
+      const diffNorm = clamp(this.deltaP / cfg.diffScaleMax, -0.78, 0.78);
+      const leftTarget = clamp(0.5 + diffNorm * 0.42, 0.14, 0.86);
       this.leftVel +=
         ((leftTarget - this.leftCol) * cfg.columnStiffness - this.leftVel * cfg.columnDamping) * dt;
-      this.leftCol = clamp(this.leftCol + this.leftVel * dt, 0.06, 0.96);
+      this.leftCol = clamp(this.leftCol + this.leftVel * dt, 0.12, 0.88);
+      this.rightCol = 1.0 - this.leftCol;
 
-      this.rightVel +=
-        ((rightTarget - this.rightCol) * cfg.columnStiffness - this.rightVel * cfg.columnDamping) * dt;
-      this.rightCol = clamp(this.rightCol + this.rightVel * dt, 0.06, 0.96);
+      // Tank sight-glass levels
+      const glcLvlTarget = clamp(this.glacierPressure / cfg.maxPressure, 0.12, 0.92);
+      const floeLvlTarget = clamp(this.pressure / cfg.maxPressure, 0.12, 0.92);
+      this.glacierLevelVel +=
+        ((glcLvlTarget - this.glacierLevel) * 48 - this.glacierLevelVel * 8) * dt;
+      this.glacierLevel = clamp(this.glacierLevel + this.glacierLevelVel * dt, 0.1, 0.94);
 
-      this.meniscusPhase += dt * (2.6 + Math.abs(fjord.surge) * 1.4 + this.utubeRipple * 7.5);
+      this.floeLevelVel +=
+        ((floeLvlTarget - this.floeLevel) * 52 - this.floeLevelVel * 8) * dt;
+      this.floeLevel = clamp(this.floeLevel + this.floeLevelVel * dt, 0.1, 0.94);
+
+      // Animate fluid flow direction inside manifold pipes based on ΔP
+      this.flowPhase += dt * (diffNorm * 2.2 + (pumping ? 2.4 : 0));
+      this.meniscusPhase += dt * (2.5 + Math.abs(fjord.surge) * 1.4 + this.utubeRipple * 7);
       this.dialTapFlash = Math.max(0, this.dialTapFlash - dt * 3.2);
       this.utubeRipple = Math.max(0, this.utubeRipple - dt * 2.1);
+      this.glacierRipple = Math.max(0, this.glacierRipple - dt * 1.9);
+      this.floeRipple = Math.max(0, this.floeRipple - dt * 1.9);
 
-      // Stability feedback
       const zone = this.getZone();
       if (zone === "danger") {
         this.stability = clamp(this.stability - cfg.stabilityDrainRate * dt, 0, 100);
@@ -360,7 +460,6 @@
         this.warningPulse = 0;
       }
 
-      // Emit steam & bubbles
       if (particles) {
         if (this.valveOpen > 0.06 && this.pressure > 10) {
           particles.emitSteam(
@@ -376,8 +475,11 @@
 
         this.bubbleTimer -= dt;
         if (this.bubbleTimer <= 0) {
-          this.bubbleTimer = pumping ? 0.11 : zone === "danger" ? 0.14 : 0.32;
-          particles.emitBubble(pumping ? "right" : Math.random() < 0.5 ? "left" : "right", Math.random());
+          this.bubbleTimer = pumping ? 0.1 : zone === "danger" ? 0.14 : 0.24;
+          const pool = pumping
+            ? ["floe", "right"]
+            : ["left", "right", "glacier", "floe"];
+          particles.emitBubble(pool[Math.floor(Math.random() * pool.length)], Math.random());
         }
       }
     }
@@ -390,52 +492,70 @@
       ctx.translate(cx, cy);
       ctx.scale(scale, scale);
 
-      this._drawPipes(ctx, P);
+      this._drawExternalRisers(ctx, P);
       this._drawMountingPlate(ctx, P);
+      this._drawManifoldPipes(ctx, P);
+      this._drawPressureTank(ctx, P, particles, "glacier");
       this._drawUTubeManometer(ctx, P, particles);
+      this._drawPressureTank(ctx, P, particles, "floe");
       this._drawPressureDial(ctx, P);
       this._drawIntakeSlider(ctx, P);
       this._drawPumpButton(ctx, P);
       this._drawValveWheel(ctx, P);
-      this._drawStabilityBar(ctx, P);
+      this._drawBottomStatusDeck(ctx, P);
 
       ctx.restore();
     }
 
-    _drawPipes(ctx, P) {
-      const pipeGrad = ctx.createLinearGradient(-122, 0, -90, 0);
+    _drawExternalRisers(ctx, P) {
+      const drawRiser = (cx, withIcicles) => {
+        const pipeGrad = ctx.createLinearGradient(cx - 12, 0, cx + 12, 0);
+        pipeGrad.addColorStop(0, "#101c22");
+        pipeGrad.addColorStop(0.35, "#3a505d");
+        pipeGrad.addColorStop(0.7, "#1e2e38");
+        pipeGrad.addColorStop(1, "#0d161b");
+        ctx.fillStyle = pipeGrad;
+        ctx.fillRect(cx - 11, 146, 22, 240);
+
+        ctx.fillStyle = P.brassDark;
+        ctx.fillRect(cx - 17, 152, 34, 11);
+        ctx.fillStyle = P.brassMid;
+        ctx.fillRect(cx - 17, 152, 34, 3.5);
+
+        if (withIcicles) {
+          ctx.fillStyle = "rgba(218, 244, 252, 0.72)";
+          for (const dx of [-12, -2, 10]) {
+            const len = dx === -2 ? 11 : 7;
+            ctx.beginPath();
+            ctx.moveTo(cx + dx - 2, 163);
+            ctx.lineTo(cx + dx, 163 + len);
+            ctx.lineTo(cx + dx + 2, 163);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      };
+
+      // Left riser feeds GLACIER tank from the glacial terminus; right riser feeds FLOE tank from the fjord
+      drawRiser(LOCAL.glacierTank.cx, true);
+      drawRiser(LOCAL.floeTank.cx, false);
+
+      // Exhaust steam vent stack behind the right instrument deck
+      const exX = LOCAL.ventNozzle.x;
+      const pipeGrad = ctx.createLinearGradient(exX - 11, 0, exX + 11, 0);
       pipeGrad.addColorStop(0, "#101c22");
-      pipeGrad.addColorStop(0.35, "#3a505d");
-      pipeGrad.addColorStop(0.7, "#1e2e38");
+      pipeGrad.addColorStop(0.35, "#425b68");
+      pipeGrad.addColorStop(0.75, "#1d2d37");
       pipeGrad.addColorStop(1, "#0d161b");
-
       ctx.fillStyle = pipeGrad;
-      ctx.fillRect(-120, 120, 26, 260);
-      ctx.fillStyle = P.brassDark;
-      ctx.fillRect(-126, 146, 38, 12);
-      ctx.fillStyle = P.brassMid;
-      ctx.fillRect(-126, 146, 38, 4);
+      ctx.fillRect(exX - 10, -124, 20, 195);
 
-      ctx.fillStyle = "rgba(218, 244, 252, 0.72)";
-      for (const ix of [-121, -110, -96]) {
-        const len = ix === -110 ? 11 : 7;
-        ctx.beginPath();
-        ctx.moveTo(ix - 2, 158);
-        ctx.lineTo(ix, 158 + len);
-        ctx.lineTo(ix + 2, 158);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      // Exhaust / steam vent riser
-      ctx.fillStyle = pipeGrad;
-      ctx.fillRect(138, -124, 22, 190);
       ctx.fillStyle = P.brassMid;
       ctx.beginPath();
-      ctx.moveTo(135, -122);
-      ctx.lineTo(163, -122);
-      ctx.lineTo(158, -134);
-      ctx.lineTo(140, -134);
+      ctx.moveTo(exX - 13, -122);
+      ctx.lineTo(exX + 13, -122);
+      ctx.lineTo(exX + 9, -134);
+      ctx.lineTo(exX - 9, -134);
       ctx.closePath();
       ctx.fill();
     }
@@ -448,15 +568,15 @@
       const r = 16;
 
       ctx.save();
-      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
       this._roundRect(ctx, x + 6, y + 10, w, h, r);
       ctx.fill();
       ctx.restore();
 
       const plateGrad = ctx.createLinearGradient(x, y, x, y + h);
-      plateGrad.addColorStop(0, "#243540");
+      plateGrad.addColorStop(0, "#243642");
       plateGrad.addColorStop(0.5, P.ironPlate);
-      plateGrad.addColorStop(1, "#121c22");
+      plateGrad.addColorStop(1, "#111b21");
       ctx.fillStyle = plateGrad;
       this._roundRect(ctx, x, y, w, h, r);
       ctx.fill();
@@ -471,138 +591,487 @@
       this._roundRect(ctx, x + 6, y + 6, w - 12, h - 12, r - 4);
       ctx.stroke();
 
+      // Divider seam between tank-manometer bay and instrument deck
+      ctx.strokeStyle = "rgba(142, 179, 189, 0.16)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(68, y + 30);
+      ctx.lineTo(68, y + h - 46);
+      ctx.stroke();
+
+      // Corner brass rivets
       const rivets = [
         [x + 18, y + 18],
         [x + w - 18, y + 18],
         [x + 18, y + h - 18],
         [x + w - 18, y + h - 18],
+        [68, y + 18],
       ];
       for (const [rx, ry] of rivets) {
         ctx.fillStyle = P.brassDark;
         ctx.beginPath();
-        ctx.arc(rx, ry, 5.5, 0, Math.PI * 2);
+        ctx.arc(rx, ry, 5, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = P.brassLight;
         ctx.beginPath();
-        ctx.arc(rx - 1.5, ry - 1.5, 2.2, 0, Math.PI * 2);
+        ctx.arc(rx - 1.4, ry - 1.4, 2, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      ctx.fillStyle = "rgba(240, 202, 125, 0.85)";
+      // Station nameplate
+      ctx.fillStyle = "rgba(240, 202, 125, 0.88)";
       ctx.font = "600 10px Consolas, monospace";
       ctx.textAlign = "center";
-      ctx.fillText("FJORD STATION IV  ·  MANOMETER", 0, y + 23);
+      ctx.fillText("GLACIER – FLOE MANOMETER ASSEMBLY", -84, y + 22);
+      ctx.fillText("STATION IV", 162, y + 22);
 
-      // Subtle snow/hoarfrost drifts resting on the top brass rim
-      ctx.fillStyle = "rgba(232, 246, 252, 0.74)";
+      // Subtle snow/hoarfrost drifts on the top brass rim
+      ctx.fillStyle = "rgba(232, 246, 252, 0.72)";
       ctx.beginPath();
       ctx.moveTo(x + 28, y + 2);
-      ctx.quadraticCurveTo(x + 74, y - 8, x + 126, y + 1);
-      ctx.quadraticCurveTo(x + 150, y - 3, x + 178, y + 2);
+      ctx.quadraticCurveTo(x + 90, y - 9, x + 160, y + 1);
+      ctx.quadraticCurveTo(x + 195, y - 3, x + 226, y + 2);
       ctx.closePath();
       ctx.fill();
 
       ctx.beginPath();
-      ctx.moveTo(x + 232, y + 2);
-      ctx.quadraticCurveTo(x + 280, y - 7, x + 328, y + 2);
+      ctx.moveTo(x + 356, y + 2);
+      ctx.quadraticCurveTo(x + 412, y - 7, x + 464, y + 2);
       ctx.closePath();
       ctx.fill();
     }
 
-    _drawUTubeManometer(ctx, P, particles) {
-      const tubeW = 30;
-      const tubeH = 186;
-      const topY = -98;
-      const botY = topY + tubeH;
-      const leftX = -122;
-      const rightX = -60;
-      const bridgeY = botY + 12;
+    _drawBrassPipe(ctx, points, width = 10, P) {
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
 
+      // Dark outer shadow
+      ctx.strokeStyle = "#0a1217";
+      ctx.lineWidth = width + 4;
+      ctx.beginPath();
+      points.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.stroke();
+
+      // Main brass tube body
+      ctx.strokeStyle = P.brassDark;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      points.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.stroke();
+
+      // Warm metallic center highlight
+      ctx.strokeStyle = P.brassMid;
+      ctx.lineWidth = Math.max(2, width * 0.56);
+      ctx.beginPath();
+      points.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(248, 224, 160, 0.45)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      points.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py - 1.5) : ctx.lineTo(px, py - 1.5)));
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawFlange(ctx, x, y, vertical, P) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (!vertical) ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = P.brassDark;
+      ctx.fillRect(-3.5, -8, 7, 16);
+      ctx.fillStyle = P.brassLight;
+      ctx.fillRect(-2, -7, 2.2, 14);
+      ctx.restore();
+    }
+
+    _drawManifoldPipes(ctx, P) {
+      const gt = LOCAL.glacierTank;
+      const ft = LOCAL.floeTank;
+      const u = LOCAL.utube;
+
+      // Top gas/pressure-head pipes connecting tank domes directly to U-tube top ports
+      this._drawBrassPipe(
+        ctx,
+        [
+          [gt.cx, gt.bodyTop - gt.domeR],
+          [gt.cx, -116],
+          [u.leftCx, -116],
+          [u.leftCx, u.topY - 2],
+        ],
+        8,
+        P
+      );
+      this._drawBrassPipe(
+        ctx,
+        [
+          [ft.cx, ft.bodyTop - ft.domeR],
+          [ft.cx, -116],
+          [u.rightCx, -116],
+          [u.rightCx, u.topY - 2],
+        ],
+        8,
+        P
+      );
+
+      // Lower flanged liquid manifold lines coupling both tanks into the U-tube bay
+      this._drawBrassPipe(
+        ctx,
+        [
+          [gt.cx + gt.w / 2 - 2, 42],
+          [u.leftCx - u.tubeW / 2 + 2, 42],
+        ],
+        9,
+        P
+      );
+      this._drawFlange(ctx, gt.cx + gt.w / 2 + 4, 42, true, P);
+      this._drawFlange(ctx, u.leftCx - u.tubeW / 2 - 4, 42, true, P);
+
+      this._drawBrassPipe(
+        ctx,
+        [
+          [ft.cx - ft.w / 2 + 2, 42],
+          [u.rightCx + u.tubeW / 2 - 2, 42],
+        ],
+        9,
+        P
+      );
+      this._drawFlange(ctx, ft.cx - ft.w / 2 - 4, 42, true, P);
+      this._drawFlange(ctx, u.rightCx + u.tubeW / 2 + 4, 42, true, P);
+
+      // Subtle animated directional flow ticks inside the lower manifold lines
+      ctx.save();
+      const dash = (this.flowPhase * 12) % 10;
+      ctx.strokeStyle = "rgba(182, 238, 248, 0.5)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 7]);
+      ctx.lineDashOffset = -dash;
+      ctx.beginPath();
+      ctx.moveTo(gt.cx + gt.w / 2 + 5, 42);
+      ctx.lineTo(u.leftCx - u.tubeW / 2 - 5, 42);
+      ctx.moveTo(u.rightCx + u.tubeW / 2 + 5, 42);
+      ctx.lineTo(ft.cx - ft.w / 2 - 5, 42);
+      ctx.stroke();
+      ctx.restore();
+
+      // Horizontal brass feed bus linking FLOE tank over to the Analog Pressure Dial & Valve deck
+      this._drawBrassPipe(
+        ctx,
+        [
+          [ft.cx + ft.w / 2 - 2, -46],
+          [LOCAL.dial.x - LOCAL.dial.bezelR + 2, -46],
+        ],
+        11,
+        P
+      );
+      this._drawFlange(ctx, ft.cx + ft.w / 2 + 6, -46, true, P);
+      this._drawFlange(ctx, 68, -46, true, P);
+
+      // Feed drop from dial manifold down to the red Vent Valve wheel
+      this._drawBrassPipe(
+        ctx,
+        [
+          [ft.cx + ft.w / 2 - 2, 26],
+          [68, 26],
+          [LOCAL.valve.x, 26],
+          [LOCAL.valve.x, LOCAL.valve.y],
+        ],
+        8,
+        P
+      );
+      this._drawFlange(ctx, ft.cx + ft.w / 2 + 6, 26, true, P);
+    }
+
+    _drawPressureTank(ctx, P, particles, type) {
+      const isGlacier = type === "glacier";
+      const cfg = isGlacier ? LOCAL.glacierTank : LOCAL.floeTank;
+      const cx = cfg.cx;
+      const w = cfg.w;
+      const x = cx - w / 2;
+      const top = cfg.bodyTop;
+      const bot = cfg.bodyBot;
+      const h = bot - top;
+      const domeR = cfg.domeR;
+
+      const level = isGlacier ? this.glacierLevel : this.floeLevel;
+      const pressureVal = isGlacier ? this.glacierPressure : this.pressure;
+      const ripple = isGlacier ? this.glacierRipple : this.floeRipple;
+      const isHover =
+        this.hoverComponent === (isGlacier ? "glacierTank" : "floeTank");
+
+      // Hover rim halo
+      if (isHover) {
+        ctx.save();
+        ctx.strokeStyle = isGlacier
+          ? "rgba(154, 228, 248, 0.55)"
+          : "rgba(96, 212, 186, 0.55)";
+        ctx.lineWidth = 3;
+        this._roundRect(ctx, x - 4, top - domeR - 3, w + 8, h + domeR * 2 + 6, 18);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Cylindrical metallic cryo-tank shell
+      const shellGrad = ctx.createLinearGradient(x, 0, x + w, 0);
+      if (isGlacier) {
+        shellGrad.addColorStop(0, "#1c3442");
+        shellGrad.addColorStop(0.28, "#4c7488");
+        shellGrad.addColorStop(0.6, "#2c4c5e");
+        shellGrad.addColorStop(1, "#12232e");
+      } else {
+        shellGrad.addColorStop(0, "#142a30");
+        shellGrad.addColorStop(0.28, "#38626c");
+        shellGrad.addColorStop(0.6, "#214048");
+        shellGrad.addColorStop(1, "#0d1c22");
+      }
+      ctx.fillStyle = shellGrad;
+      this._roundRect(ctx, x, top - domeR, w, h + domeR * 2, 18);
+      ctx.fill();
+
+      // Shell outer edge
+      ctx.strokeStyle = isGlacier ? "rgba(196, 234, 246, 0.34)" : "rgba(156, 214, 210, 0.28)";
+      ctx.lineWidth = 1.4;
+      this._roundRect(ctx, x, top - domeR, w, h + domeR * 2, 18);
+      ctx.stroke();
+
+      // Hoarfrost cap dusting the GLACIER tank top dome
+      if (isGlacier) {
+        ctx.fillStyle = "rgba(226, 246, 255, 0.65)";
+        ctx.beginPath();
+        ctx.ellipse(cx, top - domeR + 6, w * 0.38, 6, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Brass compression strap bands + rivets
+      for (const bandY of [top + 8, bot - 8]) {
+        ctx.fillStyle = P.brassDark;
+        ctx.fillRect(x - 1, bandY - 4, w + 2, 8);
+        ctx.fillStyle = P.brassMid;
+        ctx.fillRect(x - 1, bandY - 3, w + 2, 3);
+        ctx.fillStyle = P.brassLight;
+        ctx.beginPath();
+        ctx.arc(x + 7, bandY, 1.8, 0, Math.PI * 2);
+        ctx.arc(x + w - 7, bandY, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Vertical cutaway glass sight window inside the pressure tank
+      const sw = 28;
+      const sx = cx - sw / 2;
+      const sy = top + 16;
+      const sh = h - 32;
+
+      ctx.fillStyle = "#08141c";
+      this._roundRect(ctx, sx - 2, sy - 2, sw + 4, sh + 4, 7);
+      ctx.fill();
+
+      ctx.save();
+      this._roundRect(ctx, sx, sy, sw, sh, 5);
+      ctx.clip();
+
+      const liqH = Math.max(8, level * (sh - 4));
+      const liqTop = sy + sh - liqH;
+      const wave =
+        Math.sin(this.meniscusPhase + (isGlacier ? 0.5 : 2.2)) * (1.8 + ripple * 4.2);
+
+      const zone = this.getZone();
+      const liqGrad = ctx.createLinearGradient(sx, liqTop, sx + sw, sy + sh);
+      if (isGlacier) {
+        liqGrad.addColorStop(0, "#b8f0ff");
+        liqGrad.addColorStop(0.45, "#59b8d4");
+        liqGrad.addColorStop(1, "#18516e");
+      } else {
+        const topColor =
+          zone === "safe" ? P.liquidSafe : zone === "warn" ? P.liquidWarn : P.liquidDanger;
+        liqGrad.addColorStop(0, topColor);
+        liqGrad.addColorStop(1, "#0f424f");
+      }
+
+      ctx.fillStyle = liqGrad;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy + sh + 4);
+      ctx.lineTo(sx, liqTop + wave);
+      ctx.quadraticCurveTo(cx, liqTop - wave + 3, sx + sw, liqTop + wave);
+      ctx.lineTo(sx + sw, sy + sh + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bright icy meniscus line
+      ctx.strokeStyle = "rgba(240, 253, 255, 0.78)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(sx, liqTop + wave);
+      ctx.quadraticCurveTo(cx, liqTop - wave + 3, sx + sw, liqTop + wave);
+      ctx.stroke();
+
+      // Rising bubbles inside tank sight glass
+      if (particles) {
+        for (let i = 0; i < particles.bubbles.length; i += 1) {
+          const b = particles.bubbles[i];
+          if (b.tubeId !== type) continue;
+          const bx = cx + b.offsetX * sw * 0.45 + Math.sin(b.wobblePhase) * 1.8;
+          const by = sy + sh - b.progress * (liqH - 5);
+          if (by > liqTop + 3) {
+            ctx.fillStyle = "rgba(235, 252, 255, 0.52)";
+            ctx.beginPath();
+            ctx.arc(bx, by, b.radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      // Sight-glass specular streak
+      ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
+      ctx.fillRect(sx + 4, sy + 6, 3.5, sh - 12);
+      ctx.restore();
+
+      // Brass sight-glass frame
+      ctx.strokeStyle = P.brassMid;
+      ctx.lineWidth = 1.4;
+      this._roundRect(ctx, sx, sy, sw, sh, 5);
+      ctx.stroke();
+
+      // Sight-glass tick notches
+      ctx.strokeStyle = "rgba(220, 240, 246, 0.45)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i += 1) {
+        const ty = sy + (i / 4) * sh;
+        ctx.beginPath();
+        ctx.moveTo(sx + sw - 5, ty);
+        ctx.lineTo(sx + sw, ty);
+        ctx.stroke();
+      }
+
+      // Tank nameplate & live kPa readout
+      ctx.fillStyle = isGlacier ? "#d8f3fc" : "#d0f2ea";
+      ctx.font = "700 9px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(isGlacier ? "GLACIER" : "FLOE", cx, bot + domeR + 14);
+      ctx.fillStyle = "rgba(218, 236, 242, 0.78)";
+      ctx.font = "600 9px Consolas, monospace";
+      ctx.fillText(`${pressureVal.toFixed(0)} kPa`, cx, bot + domeR + 25);
+    }
+
+    _drawUTubeManometer(ctx, P, particles) {
+      const u = LOCAL.utube;
+      const tubeW = u.tubeW;
+      const tubeH = u.botY - u.topY;
+      const leftX = u.leftCx - tubeW / 2;
+      const rightX = u.rightCx - tubeW / 2;
       const isHover = this.hoverComponent === "utube";
 
-      ctx.fillStyle = "rgba(6, 12, 16, 0.7)";
-      this._roundRect(ctx, leftX - 18, topY - 14, 128, tubeH + 46, 10);
+      // Recessed dark slate backing behind U-tube
+      ctx.fillStyle = "rgba(6, 12, 16, 0.76)";
+      this._roundRect(ctx, u.hitX, u.hitY, u.hitW, u.hitH, 10);
       ctx.fill();
 
       if (isHover) {
-        ctx.strokeStyle = "rgba(126, 214, 232, 0.42)";
+        ctx.strokeStyle = "rgba(126, 214, 232, 0.5)";
         ctx.lineWidth = 1.6;
-        this._roundRect(ctx, leftX - 18, topY - 14, 128, tubeH + 46, 10);
+        this._roundRect(ctx, u.hitX, u.hitY, u.hitW, u.hitH, 10);
         ctx.stroke();
       }
 
-      ctx.strokeStyle = "rgba(217, 238, 242, 0.35)";
+      // Center ΔP graduated brass vernier scale between columns
+      ctx.strokeStyle = "rgba(240, 202, 125, 0.42)";
       ctx.lineWidth = 1;
       for (let i = 0; i <= 10; i += 1) {
-        const ty = botY - (i / 10) * tubeH;
-        const tickLen = i % 5 === 0 ? 10 : 5;
+        const ty = u.botY - (i / 10) * tubeH;
+        const isZero = i === 5;
+        const len = isZero ? 18 : i % 2 === 0 ? 10 : 5;
+        ctx.strokeStyle = isZero ? "rgba(240, 202, 125, 0.85)" : "rgba(217, 238, 242, 0.35)";
         ctx.beginPath();
-        ctx.moveTo(-76 - tickLen / 2, ty);
-        ctx.lineTo(-76 + tickLen / 2, ty);
+        ctx.moveTo(u.midCx - len / 2, ty);
+        ctx.lineTo(u.midCx + len / 2, ty);
         ctx.stroke();
       }
+      ctx.fillStyle = "rgba(240, 202, 125, 0.85)";
+      ctx.font = "700 8px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("ΔP", u.midCx, u.topY - 2);
 
-      ctx.strokeStyle = "#165c6b";
+      // Glass U-bend liquid bridge joining the bottom of both columns
+      ctx.save();
+      ctx.strokeStyle = "rgba(176, 224, 234, 0.2)";
       ctx.lineWidth = 22;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(leftX + tubeW / 2, botY - 4);
-      ctx.quadraticCurveTo(leftX + tubeW / 2, bridgeY + 12, -76, bridgeY + 12);
-      ctx.quadraticCurveTo(rightX + tubeW / 2, bridgeY + 12, rightX + tubeW / 2, botY - 4);
+      ctx.moveTo(u.leftCx, u.botY - 2);
+      ctx.quadraticCurveTo(u.leftCx, u.bridgeY, u.midCx, u.bridgeY);
+      ctx.quadraticCurveTo(u.rightCx, u.bridgeY, u.rightCx, u.botY - 2);
       ctx.stroke();
 
+      ctx.strokeStyle = "#165c6b";
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.moveTo(u.leftCx, u.botY - 2);
+      ctx.quadraticCurveTo(u.leftCx, u.bridgeY, u.midCx, u.bridgeY);
+      ctx.quadraticCurveTo(u.rightCx, u.bridgeY, u.rightCx, u.botY - 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Tiny brass drain petcock centered beneath the U-bend
+      ctx.fillStyle = P.brassDark;
+      ctx.fillRect(u.midCx - 3, u.bridgeY + 7, 6, 6);
+      ctx.fillStyle = P.brassMid;
+      ctx.fillRect(u.midCx - 6, u.bridgeY + 11, 12, 3);
+
       const zone = this.getZone();
-      const liqColor =
+      const rightColor =
         zone === "safe" ? P.liquidSafe : zone === "warn" ? P.liquidWarn : P.liquidDanger;
 
       const cols = [
-        { id: "left", x: leftX, level: this.leftCol, color: "#4da3b8", label: "SEA" },
-        { id: "right", x: rightX, level: this.rightCol, color: liqColor, label: "STN" },
+        { id: "left", x: leftX, cx: u.leftCx, level: this.leftCol, color: "#6ec9e2", label: "GLC" },
+        { id: "right", x: rightX, cx: u.rightCx, level: this.rightCol, color: rightColor, label: "FLO" },
       ];
 
+      const meniscusY = {};
       for (const col of cols) {
         ctx.fillStyle = P.glassTint;
-        this._roundRect(ctx, col.x, topY, tubeW, tubeH, 10);
+        this._roundRect(ctx, col.x, u.topY, tubeW, tubeH, 9);
         ctx.fill();
 
         const liqH = Math.max(12, col.level * (tubeH - 10));
-        const liqTop = botY - liqH;
-        const waveAmp = 2.4 + this.utubeRipple * 4.5;
-        const wave = Math.sin(this.meniscusPhase + (col.id === "left" ? 0 : 1.5)) * waveAmp;
+        const liqTop = u.botY - liqH;
+        meniscusY[col.id] = liqTop;
+
+        const waveAmp = 2.0 + this.utubeRipple * 4.5;
+        const wave = Math.sin(this.meniscusPhase + (col.id === "left" ? 0 : Math.PI)) * waveAmp;
 
         ctx.save();
-        this._roundRect(ctx, col.x + 3, topY + 3, tubeW - 6, tubeH - 6, 8);
+        this._roundRect(ctx, col.x + 2.5, u.topY + 2.5, tubeW - 5, tubeH - 5, 7);
         ctx.clip();
 
-        const liqGrad = ctx.createLinearGradient(col.x, liqTop, col.x + tubeW, botY);
+        const liqGrad = ctx.createLinearGradient(col.x, liqTop, col.x + tubeW, u.botY);
         liqGrad.addColorStop(0, col.color);
         liqGrad.addColorStop(1, P.liquidDeep);
         ctx.fillStyle = liqGrad;
 
         ctx.beginPath();
-        ctx.moveTo(col.x, botY + 4);
+        ctx.moveTo(col.x, u.botY + 4);
         ctx.lineTo(col.x, liqTop + wave);
-        ctx.quadraticCurveTo(col.x + tubeW / 2, liqTop - wave + 4, col.x + tubeW, liqTop + wave);
-        ctx.lineTo(col.x + tubeW, botY + 4);
+        ctx.quadraticCurveTo(col.cx, liqTop - wave + 3, col.x + tubeW, liqTop + wave);
+        ctx.lineTo(col.x + tubeW, u.botY + 4);
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = "rgba(235, 252, 255, 0.72)";
+        ctx.strokeStyle = "rgba(235, 252, 255, 0.78)";
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(col.x + 2, liqTop + wave);
-        ctx.quadraticCurveTo(col.x + tubeW / 2, liqTop - wave + 4, col.x + tubeW - 2, liqTop + wave);
+        ctx.quadraticCurveTo(col.cx, liqTop - wave + 3, col.x + tubeW - 2, liqTop + wave);
         ctx.stroke();
 
         if (particles) {
           for (let i = 0; i < particles.bubbles.length; i += 1) {
             const b = particles.bubbles[i];
             if (b.tubeId !== col.id) continue;
-            const bx =
-              col.x + tubeW / 2 + b.offsetX * tubeW * 0.5 + Math.sin(b.wobblePhase) * 2.2;
-            const by = botY - b.progress * (liqH - 6);
+            const bx = col.cx + b.offsetX * tubeW * 0.48 + Math.sin(b.wobblePhase) * 1.8;
+            const by = u.botY - b.progress * (liqH - 6);
             if (by > liqTop + 3) {
-              ctx.fillStyle = "rgba(230, 252, 255, 0.52)";
+              ctx.fillStyle = "rgba(230, 252, 255, 0.55)";
               ctx.beginPath();
               ctx.arc(bx, by, b.radius, 0, Math.PI * 2);
               ctx.fill();
@@ -611,17 +1080,37 @@
         }
         ctx.restore();
 
-        ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
-        ctx.fillRect(col.x + 6, topY + 10, 4, tubeH - 22);
+        // Glass specular streak
+        ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.fillRect(col.x + 5, u.topY + 10, 3.5, tubeH - 22);
 
+        // Brass top & bottom collars
         ctx.fillStyle = P.brassMid;
-        ctx.fillRect(col.x - 2, topY - 4, tubeW + 4, 9);
-        ctx.fillRect(col.x - 2, botY - 5, tubeW + 4, 9);
+        ctx.fillRect(col.x - 2, u.topY - 4, tubeW + 4, 8);
+        ctx.fillRect(col.x - 2, u.botY - 4, tubeW + 4, 8);
 
-        ctx.fillStyle = "rgba(205, 224, 230, 0.72)";
-        ctx.font = "600 9px Consolas, monospace";
+        ctx.fillStyle = "rgba(205, 224, 230, 0.8)";
+        ctx.font = "600 8px Consolas, monospace";
         ctx.textAlign = "center";
-        ctx.fillText(col.label, col.x + tubeW / 2, topY - 8);
+        ctx.fillText(col.label, col.cx, u.topY - 12);
+      }
+
+      // Live meniscus differential indicator line between left and right columns
+      if (Math.abs(meniscusY.left - meniscusY.right) > 4) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(240, 202, 125, 0.88)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(u.midCx, meniscusY.left);
+        ctx.lineTo(u.midCx, meniscusY.right);
+        ctx.stroke();
+
+        ctx.fillStyle = P.brassLight;
+        ctx.beginPath();
+        ctx.arc(u.midCx, meniscusY.left, 2.2, 0, Math.PI * 2);
+        ctx.arc(u.midCx, meniscusY.right, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
     }
 
@@ -629,29 +1118,29 @@
       const cfg = FM.CONFIG.MANOMETER;
       const dx = LOCAL.dial.x;
       const dy = LOCAL.dial.y;
-      const r = 74;
+      const r = LOCAL.dial.r;
       const isHover = this.hoverComponent === "dial";
 
       if (isHover || this.dialTapFlash > 0.02) {
         ctx.save();
         ctx.strokeStyle =
           this.dialTapFlash > 0.02
-            ? `rgba(240, 202, 125, ${0.45 * this.dialTapFlash})`
-            : "rgba(240, 202, 125, 0.3)";
+            ? `rgba(240, 202, 125, ${0.48 * this.dialTapFlash})`
+            : "rgba(240, 202, 125, 0.34)";
         ctx.lineWidth = 3 + (1 - this.dialTapFlash) * 4;
         ctx.beginPath();
-        ctx.arc(dx, dy, r + 11, 0, Math.PI * 2);
+        ctx.arc(dx, dy, LOCAL.dial.bezelR + 3, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      const bezelGrad = ctx.createRadialGradient(dx - 18, dy - 22, 10, dx, dy, r + 10);
+      const bezelGrad = ctx.createRadialGradient(dx - 16, dy - 18, 8, dx, dy, LOCAL.dial.bezelR + 2);
       bezelGrad.addColorStop(0, P.brassLight);
       bezelGrad.addColorStop(0.65, P.brassMid);
       bezelGrad.addColorStop(1, P.brassDark);
       ctx.fillStyle = bezelGrad;
       ctx.beginPath();
-      ctx.arc(dx, dy, r + 8, 0, Math.PI * 2);
+      ctx.arc(dx, dy, LOCAL.dial.bezelR, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = P.creamDial;
@@ -673,44 +1162,44 @@
       ];
       for (const [lo, hi, color] of bands) {
         ctx.strokeStyle = color;
-        ctx.lineWidth = 8;
+        ctx.lineWidth = 7;
         ctx.beginPath();
-        ctx.arc(dx, dy, r - 12, toAngle(lo), toAngle(hi));
+        ctx.arc(dx, dy, r - 10, toAngle(lo), toAngle(hi));
         ctx.stroke();
       }
 
       ctx.strokeStyle = P.dialInk;
       ctx.fillStyle = P.dialInk;
-      ctx.font = "700 9px Consolas, monospace";
+      ctx.font = "700 8.5px Consolas, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
       for (let p = 0; p <= cfg.maxPressure; p += 10) {
         const a = toAngle(p);
         const major = p % 20 === 0;
-        const inner = major ? r - 24 : r - 18;
-        const outer = r - 7;
-        ctx.lineWidth = major ? 2 : 1;
+        const inner = major ? r - 20 : r - 15;
+        const outer = r - 6;
+        ctx.lineWidth = major ? 1.8 : 1;
         ctx.beginPath();
         ctx.moveTo(dx + Math.cos(a) * inner, dy + Math.sin(a) * inner);
         ctx.lineTo(dx + Math.cos(a) * outer, dy + Math.sin(a) * outer);
         ctx.stroke();
 
         if (major) {
-          ctx.fillText(String(p), dx + Math.cos(a) * (r - 34), dy + Math.sin(a) * (r - 34));
+          ctx.fillText(String(p), dx + Math.cos(a) * (r - 29), dy + Math.sin(a) * (r - 29));
         }
       }
 
       ctx.fillStyle = "#48545c";
-      ctx.font = "600 9px Consolas, monospace";
-      ctx.fillText("kPa", dx, dy + 26);
+      ctx.font = "600 8.5px Consolas, monospace";
+      ctx.fillText("FLOE kPa", dx, dy + 22);
 
       const zone = this.getZone();
       if (zone === "danger") {
         const pulse = 0.5 + 0.5 * Math.sin(this.warningPulse);
         ctx.fillStyle = `rgba(224, 90, 77, ${0.4 + pulse * 0.6})`;
         ctx.beginPath();
-        ctx.arc(dx, dy + 40, 5.5, 0, Math.PI * 2);
+        ctx.arc(dx, dy + 35, 5, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -720,28 +1209,28 @@
       ctx.rotate(na);
       ctx.fillStyle = "rgba(0,0,0,0.22)";
       ctx.beginPath();
-      ctx.moveTo(-14, 4);
-      ctx.lineTo(r - 12, 2);
-      ctx.lineTo(-14, -1);
+      ctx.moveTo(-12, 3.5);
+      ctx.lineTo(r - 10, 2);
+      ctx.lineTo(-12, -1);
       ctx.closePath();
       ctx.fill();
 
       ctx.fillStyle = "#1d2226";
       ctx.beginPath();
-      ctx.moveTo(-14, 3);
-      ctx.lineTo(r - 12, 0);
-      ctx.lineTo(-14, -3);
+      ctx.moveTo(-12, 2.6);
+      ctx.lineTo(r - 10, 0);
+      ctx.lineTo(-12, -2.6);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
 
       ctx.fillStyle = P.brassDark;
       ctx.beginPath();
-      ctx.arc(dx, dy, 8.5, 0, Math.PI * 2);
+      ctx.arc(dx, dy, 7.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = P.brassLight;
       ctx.beginPath();
-      ctx.arc(dx - 1.5, dy - 1.5, 4, 0, Math.PI * 2);
+      ctx.arc(dx - 1.5, dy - 1.5, 3.5, 0, Math.PI * 2);
       ctx.fill();
 
       if (this.dialTapFlash > 0.05) {
@@ -766,7 +1255,6 @@
       ctx.textAlign = "right";
       ctx.fillText(`${Math.round(this.intakeDamp * 100)}%`, x + w, y - 12);
 
-      // Grooved track
       ctx.fillStyle = "#0b141a";
       this._roundRect(ctx, x, y - h / 2, w, h, 5);
       ctx.fill();
@@ -775,12 +1263,10 @@
       this._roundRect(ctx, x, y - h / 2, w, h, 5);
       ctx.stroke();
 
-      // Active fill
       ctx.fillStyle = P.brassMid;
       this._roundRect(ctx, x + 2, y - h / 2 + 2, Math.max(4, (w - 4) * t), h - 4, 3);
       ctx.fill();
 
-      // Draggable brass knob
       ctx.fillStyle = isActive ? P.brassLight : P.brassMid;
       ctx.beginPath();
       ctx.arc(knobX, y, isActive ? 7.5 : 6.2, 0, Math.PI * 2);
@@ -796,12 +1282,10 @@
       const isHover = this.hoverComponent === "pump";
       const isDown = this.pumpPressed > 0.2;
 
-      // Button bezel recess
       ctx.fillStyle = "#0c151b";
       this._roundRect(ctx, x - 2, y - 2, w + 4, h + 4, 6);
       ctx.fill();
 
-      // Raised brass face
       const grad = ctx.createLinearGradient(x, y + pressOffset, x, y + h);
       if (isDown) {
         grad.addColorStop(0, "#b8822e");
@@ -870,7 +1354,7 @@
       }
 
       ctx.strokeStyle = this.valveOpen > 0.1 || isActive ? "#de5d50" : "#a63d32";
-      ctx.lineWidth = 6.5;
+      ctx.lineWidth = 6.2;
       ctx.beginPath();
       ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
       ctx.stroke();
@@ -883,7 +1367,7 @@
 
       ctx.fillStyle = P.brassMid;
       ctx.beginPath();
-      ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = P.brassLight;
       ctx.beginPath();
@@ -893,28 +1377,58 @@
       ctx.restore();
     }
 
-    _drawStabilityBar(ctx, P) {
-      const x = -140;
-      const y = 132;
-      const w = 280;
-      const h = 8;
+    _drawBottomStatusDeck(ctx, P) {
+      // Left: ΔP (FLOE - GLACIER) differential readout pill
+      const dpX = -236;
+      const dpY = 122;
+      const dpW = 246;
+      const dpH = 22;
 
       ctx.fillStyle = "rgba(8, 15, 20, 0.85)";
-      this._roundRect(ctx, x, y, w, h, 4);
+      this._roundRect(ctx, dpX, dpY, dpW, dpH, 5);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(240, 202, 125, 0.28)";
+      ctx.lineWidth = 1;
+      this._roundRect(ctx, dpX, dpY, dpW, dpH, 5);
+      ctx.stroke();
+
+      const sign = this.deltaP >= 0 ? "+" : "";
+      const absDiff = Math.abs(this.deltaP);
+      const diffColor = absDiff < 16 ? P.safeZone : absDiff < 32 ? P.warnZone : P.dangerZone;
+
+      ctx.font = "600 9.5px Consolas, monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(210, 232, 240, 0.78)";
+      ctx.fillText("ΔP  FLOE − GLACIER", dpX + 10, dpY + dpH / 2);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = diffColor;
+      ctx.fillText(`${sign}${this.deltaP.toFixed(1)} kPa`, dpX + dpW - 10, dpY + dpH / 2);
+      ctx.textBaseline = "alphabetic";
+
+      // Right: Station stability bar
+      const sx = 32;
+      const sy = 132;
+      const sw = 204;
+      const sh = 8;
+
+      ctx.fillStyle = "rgba(8, 15, 20, 0.85)";
+      this._roundRect(ctx, sx, sy, sw, sh, 4);
       ctx.fill();
 
       const ratio = clamp(this.stability / 100, 0, 1);
       ctx.fillStyle =
         ratio > 0.6 ? P.safeZone : ratio > 0.3 ? P.warnZone : P.dangerZone;
-      this._roundRect(ctx, x + 1, y + 1, (w - 2) * ratio, h - 2, 3);
+      this._roundRect(ctx, sx + 1, sy + 1, (sw - 2) * ratio, sh - 2, 3);
       ctx.fill();
 
       ctx.fillStyle = "rgba(217, 238, 242, 0.68)";
       ctx.font = "600 9px Consolas, monospace";
       ctx.textAlign = "left";
-      ctx.fillText("STATION STABILITY", x, y - 4);
+      ctx.fillText("STABILITY", sx, sy - 4);
       ctx.textAlign = "right";
-      ctx.fillText(`${Math.round(this.stability)}%`, x + w, y - 4);
+      ctx.fillText(`${Math.round(this.stability)}%`, sx + sw, sy - 4);
     }
 
     _roundRect(ctx, x, y, w, h, r) {
