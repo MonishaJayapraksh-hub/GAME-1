@@ -34,6 +34,10 @@
       this.debugVisible = false;
       this.helpVisible = false;
       this.completeShown = false;
+      this.dualMode = false;
+      this.dualHoldTime = 0;
+      this.dualGoalSec = 12.0;
+      this.dualComplete = false;
       this.hudTimer = 0;
 
       this.fjord = new FM.FjordEnvironment();
@@ -43,6 +47,7 @@
 
       this.hud = new FM.HUDController({
         onStart: () => this.startGame(),
+        onStartDual: () => this.startDualChallenge(),
         onStartTutorial: () => this.startTutorial(),
         onExitTutorial: () => this.exitTutorial(),
         onResume: () => this.setState("playing"),
@@ -81,6 +86,24 @@
 
     startGame() {
       this.tutorialMode = false;
+      this.dualMode = false;
+      this.dualHoldTime = 0;
+      this.dualComplete = false;
+      this.hud.updateTutorial(false, 0, this.tutorialSteps, false);
+      this.setState("playing");
+    }
+
+    startDualChallenge() {
+      this.fjord.reset();
+      this.manometer.reset();
+      this.manometer.pressure = 40;
+      this.manometer.glacierPressure = 68;
+      this.manometer.tanksLinked = true;
+      this.tutorialMode = false;
+      this.dualMode = true;
+      this.dualHoldTime = 0;
+      this.dualComplete = false;
+      this.completeShown = false;
       this.hud.updateTutorial(false, 0, this.tutorialSteps, false);
       this.setState("playing");
     }
@@ -324,7 +347,30 @@
       this.audio.update(this.fjord.tideNormalized, this.manometer.valveOpen, dangerFactor);
 
       // Continuous HUD update every frame for smooth real-time gauge tracking
-      this.hud.updateReadouts(this.manometer, this.fjord);
+      const floeOk = this.manometer.pressure >= 42 && this.manometer.pressure <= 60;
+      const glcOk = this.manometer.glacierPressure >= 56 && this.manometer.glacierPressure <= 74;
+      if (this.dualMode && !this.dualComplete && floeOk && glcOk && !this.manometer.blowout) {
+        this.dualHoldTime = Math.min(this.dualGoalSec, this.dualHoldTime + dt);
+        this.manometer.levelScore += 25 * dt;
+        if (this.dualHoldTime >= this.dualGoalSec) {
+          this.dualComplete = true;
+          this.completeShown = true;
+          this.hud.setCompleteVisible(true, this.manometer);
+          this.audio.playDialTap();
+        }
+      }
+
+      const dualState = this.dualMode
+        ? {
+            active: true,
+            floeOk,
+            glcOk,
+            holdTime: this.dualHoldTime,
+            goalSec: this.dualGoalSec,
+            complete: this.dualComplete,
+          }
+        : null;
+      this.hud.updateReadouts(this.manometer, this.fjord, dualState);
     }
 
     render(ctx, width, height, viewport) {

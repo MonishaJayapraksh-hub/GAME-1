@@ -23,6 +23,7 @@
       this.completeSummaryEl = document.getElementById("complete-summary");
 
       this.btnStart = document.getElementById("btn-start");
+      this.btnDual = document.getElementById("btn-dual");
       this.btnCompleteContinue = document.getElementById("btn-complete-continue");
       this.btnCompleteReplay = document.getElementById("btn-complete-replay");
       this.btnHelp = document.getElementById("btn-help");
@@ -44,6 +45,9 @@
 
       if (this.btnStart && actions.onStart) {
         this.btnStart.addEventListener("click", actions.onStart);
+      }
+      if (this.btnDual && actions.onStartDual) {
+        this.btnDual.addEventListener("click", actions.onStartDual);
       }
       if (this.btnTutorial && actions.onStartTutorial) {
         this.btnTutorial.addEventListener("click", actions.onStartTutorial);
@@ -138,7 +142,7 @@
       this.btnMute.textContent = enabled ? "Audio: On" : "Audio: Off";
     }
 
-    updateReadouts(manometer) {
+    updateReadouts(manometer, fjord, dualState) {
       const zone = manometer.getZone();
       const floeArrow = manometer.floeRate > 0.35 ? " ▲" : manometer.floeRate < -0.35 ? " ▼" : "";
       const glcArrow = manometer.glacierRate > 0.35 ? " ▲" : manometer.glacierRate < -0.35 ? " ▼" : "";
@@ -163,18 +167,32 @@
             : "hud-value status-danger";
       }
 
-      const goalSec = 10.0;
-      const pct = Math.min(100, (manometer.safeHoldTime / goalSec) * 100);
-      if (this.progressFillEl) {
-        this.progressFillEl.style.width = `${pct.toFixed(1)}%`;
-      }
-      if (this.objectiveLabelEl && this.objectiveValueEl) {
-        if (manometer.level1Complete) {
-          this.objectiveLabelEl.textContent = "LEVEL 1 COMPLETE";
-          this.objectiveValueEl.textContent = `Score ${Math.round(manometer.levelScore)} pts · Stab ${Math.round(manometer.stability)}%`;
-        } else {
-          this.objectiveLabelEl.textContent = "LVL 1: SAFE PRESSURE 10s";
-          this.objectiveValueEl.textContent = `${manometer.safeHoldTime.toFixed(1)} / ${goalSec.toFixed(1)}s · ${Math.round(manometer.levelScore)} pts`;
+      if (dualState && dualState.active) {
+        const pct = Math.min(100, (dualState.holdTime / dualState.goalSec) * 100);
+        if (this.progressFillEl) this.progressFillEl.style.width = `${pct.toFixed(1)}%`;
+        if (this.objectiveLabelEl && this.objectiveValueEl) {
+          this.objectiveLabelEl.textContent = dualState.complete
+            ? "DUAL TARGET COMPLETE"
+            : "DUAL: FLO 42–60 | GLC 56–74";
+          const fOk = dualState.floeOk ? "✓" : "·";
+          const gOk = dualState.glcOk ? "✓" : "·";
+          this.objectiveValueEl.textContent =
+            `FLO ${fOk}  GLC ${gOk}  ·  ${dualState.holdTime.toFixed(1)}/${dualState.goalSec.toFixed(0)}s`;
+        }
+      } else {
+        const goalSec = 10.0;
+        const pct = Math.min(100, (manometer.safeHoldTime / goalSec) * 100);
+        if (this.progressFillEl) {
+          this.progressFillEl.style.width = `${pct.toFixed(1)}%`;
+        }
+        if (this.objectiveLabelEl && this.objectiveValueEl) {
+          if (manometer.level1Complete) {
+            this.objectiveLabelEl.textContent = "LEVEL 1 COMPLETE";
+            this.objectiveValueEl.textContent = `Score ${Math.round(manometer.levelScore)} pts · Stab ${Math.round(manometer.stability)}%`;
+          } else {
+            this.objectiveLabelEl.textContent = "LVL 1: SAFE PRESSURE 10s";
+            this.objectiveValueEl.textContent = `${manometer.safeHoldTime.toFixed(1)} / ${goalSec.toFixed(1)}s · ${Math.round(manometer.levelScore)} pts`;
+          }
         }
       }
 
