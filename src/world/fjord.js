@@ -18,6 +18,8 @@
       this.surgeTarget = 0;
       this.surgeTimer = 5;
       this.windFactor = 0.25;
+      this.icebergImpact = 0; // active surge impulse when an iceberg crosses the intake
+      this.icebergWarning = false;
 
       // Deterministic stars for upper polar sky
       this.stars = [];
@@ -100,13 +102,55 @@
       this.tideNormalized = Math.max(-1.6, Math.min(1.6, this.tideHeight / 2.0));
       this.windFactor = 0.22 + Math.min(1.0, Math.abs(this.surge) * 0.45);
 
-      // Slow glacial drift for icebergs & floes
+      // Slow glacial drift for icebergs & floes + intake channel obstacle detection
+      let channelImpact = 0;
+      let channelWarn = false;
       for (let i = 0; i < this.icebergs.length; i += 1) {
         const b = this.icebergs[i];
         b.x += b.speed * dt * (1 + Math.abs(this.surge) * 0.25);
         if (b.x > 1.12) b.x = -0.12;
         if (b.x < -0.12) b.x = 1.12;
+
+        if (b.depth === 1) {
+          const dist = Math.abs(b.x - 0.5);
+          if (dist < 0.14) {
+            channelWarn = true;
+            if (dist < 0.085) {
+              channelImpact = Math.max(channelImpact, (1 - dist / 0.085) * 1.0);
+            }
+          }
+        }
       }
+      this.icebergWarning = channelWarn;
+      this.icebergImpact += (channelImpact - this.icebergImpact) * Math.min(1, dt * 4);
+    }
+
+    hitTestIceberg(x, y, width, height, viewport) {
+      const envScale = viewport ? viewport.envScale : 1;
+      const baseWaterY = this.getWaterlineY(height);
+      for (let i = this.icebergs.length - 1; i >= 0; i -= 1) {
+        const b = this.icebergs[i];
+        const yOffset = (b.depth === 0 ? 10 : 42) * envScale;
+        const amp = (b.depth === 0 ? 0.8 : 1.15) * envScale;
+        const phase = b.depth === 0 ? 1.4 : 3.2;
+        const bx = b.x * width;
+        const by = this.getWaveSurfaceY(bx, baseWaterY + yOffset, phase, amp);
+        const rx = b.w * 0.58 * envScale;
+        const ry = b.h * 1.25 * envScale;
+        if (Math.abs(x - bx) <= rx && y >= by - ry && y <= by + 12 * envScale) {
+          return b;
+        }
+      }
+      return null;
+    }
+
+    deflectIceberg(iceberg) {
+      if (!iceberg) return false;
+      const pushDir = iceberg.x >= 0.5 ? 1 : -1;
+      iceberg.speed = pushDir * Math.max(Math.abs(iceberg.speed), 0.0085);
+      iceberg.x += pushDir * 0.035;
+      this.icebergImpact = Math.max(0, this.icebergImpact - 0.35);
+      return true;
     }
 
     getWaterlineY(height) {

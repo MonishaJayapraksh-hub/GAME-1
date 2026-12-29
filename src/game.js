@@ -215,13 +215,29 @@
     }
 
     _syncCursor() {
-      const hover = this.state === "playing" && this.manometer.hoverComponent !== null;
+      const hover =
+        this.state === "playing" &&
+        (this.manometer.hoverComponent !== null || this.hoveringIceberg);
       this.canvas.classList.toggle("is-hover-interactive", hover);
     }
 
     _handlePointerDown(x, y) {
       if (this.state !== "playing") return;
-      this.manometer.beginPointerInteraction(x, y, this.particles, this.audio);
+      const comp = this.manometer.beginPointerInteraction(x, y, this.particles, this.audio);
+      if (!comp) {
+        const berg = this.fjord.hitTestIceberg(
+          x,
+          y,
+          this.engine.width,
+          this.engine.height,
+          this.engine.viewport
+        );
+        if (berg) {
+          this.fjord.deflectIceberg(berg);
+          this.particles.emitSteam(x, y, 0.45, berg.x >= 0.5 ? 0.6 : -0.6, -0.7);
+          this.audio.playGlassPing();
+        }
+      }
       this._syncCursor();
     }
 
@@ -230,7 +246,18 @@
         this.canvas.classList.remove("is-hover-interactive");
         return;
       }
-      this.manometer.updatePointerMove(x, y);
+      const onStation = this.manometer.updatePointerMove(x, y);
+      this.hoveringIceberg =
+        !onStation &&
+        Boolean(
+          this.fjord.hitTestIceberg(
+            x,
+            y,
+            this.engine.width,
+            this.engine.height,
+            this.engine.viewport
+          )
+        );
       this._syncCursor();
     }
 
