@@ -16,9 +16,9 @@ GAME 1/
     │   ├── input.js         # Unified keyboard, mouse, and touch input state
     │   └── audio.js         # Optional Web Audio procedural sea wind & steam valve hiss
     ├── world/
-    │   ├── fjord.js         # Sky, aurora, cliffs, lighthouse, tide/surge water, pier & buoy
-    │   ├── manometer.js     # Twin-column U-tube manometer, brass dial, vent valve & stability
-    │   └── particles.js     # Drifting mist, coastal spray, steam vents & glass-tube bubbles
+    │   ├── fjord.js         # Polar sky, aurora, snowy mountains, glaciers, icebergs, reflections, icy pier & buoy
+    │   ├── manometer.js     # Twin-column U-tube manometer, brass dial, vent valve, stability & frost accents
+    │   └── particles.js     # Drifting mist, multi-depth snowfall, coastal spray, steam vents & glass-tube bubbles
     ├── ui/
     │   └── hud.js           # DOM HUD readouts, overlays, and toggleable debug panel
     ├── game.js              # Game state coordinator (title / playing / paused)

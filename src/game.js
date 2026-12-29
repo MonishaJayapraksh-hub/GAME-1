@@ -141,6 +141,7 @@
       this.manometer.render(ctx, this.particles);
       this.particles.renderSteam(ctx);
       this.particles.renderSpray(ctx);
+      this.particles.renderSnow(ctx, "near");
 
       if (this.debugVisible) {
         this.hud.renderDebug(ctx, this.engine, this.fjord, this.manometer);

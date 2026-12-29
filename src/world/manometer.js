@@ -40,9 +40,9 @@
     }
 
     computeLayout(width, height) {
-      const scale = clamp(Math.min(width / 960, height / 620), 0.62, 1.18);
+      const scale = clamp(Math.min(width / 1080, height / 690), 0.54, 1.0);
       const cx = width * 0.5;
-      const cy = height * 0.56;
+      const cy = height * 0.65;
       this.layout = {
         cx,
         cy,
@@ -198,6 +198,17 @@
       ctx.fillRect(-126, 146, 38, 12);
       ctx.fillStyle = P.brassMid;
       ctx.fillRect(-126, 146, 38, 4);
+      // Small icicles clinging under the intake flange
+      ctx.fillStyle = "rgba(218, 244, 252, 0.72)";
+      for (const ix of [-121, -110, -96]) {
+        const len = ix === -110 ? 11 : 7;
+        ctx.beginPath();
+        ctx.moveTo(ix - 2, 158);
+        ctx.lineTo(ix, 158 + len);
+        ctx.lineTo(ix + 2, 158);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       // Right exhaust / steam vent riser
       ctx.fillStyle = pipeGrad;
@@ -270,6 +281,21 @@
       ctx.font = "600 10px Consolas, monospace";
       ctx.textAlign = "center";
       ctx.fillText("FJORD STATION IV  ·  MANOMETER", 0, y + 23);
+
+      // Subtle snow/hoarfrost drifts resting on the top brass rim
+      ctx.fillStyle = "rgba(232, 246, 252, 0.74)";
+      ctx.beginPath();
+      ctx.moveTo(x + 28, y + 2);
+      ctx.quadraticCurveTo(x + 74, y - 8, x + 126, y + 1);
+      ctx.quadraticCurveTo(x + 150, y - 3, x + 178, y + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(x + 232, y + 2);
+      ctx.quadraticCurveTo(x + 280, y - 7, x + 328, y + 2);
+      ctx.closePath();
+      ctx.fill();
     }
 
     _drawUTubeManometer(ctx, P, particles) {
