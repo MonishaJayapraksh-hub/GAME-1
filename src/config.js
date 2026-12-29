@@ -11,6 +11,18 @@
     MAX_FRAME_DT: 0.05,
     MAX_DPR: 2,
 
+    DISPLAY: {
+      referenceWidth: 1280,
+      referenceHeight: 720,
+      minEnvScale: 0.62,
+      maxEnvScale: 1.35,
+      hudClearanceTop: 76,
+      hudClearanceTopMobile: 112,
+      hudClearanceBottom: 56,
+      hudClearanceBottomCompact: 24,
+      sideMargin: 20,
+    },
+
     PALETTE: {
       skyTop: "#071422",
       skyMid: "#16354d",

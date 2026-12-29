@@ -39,16 +39,39 @@
       this.draggingValve = false;
     }
 
-    computeLayout(width, height) {
-      const scale = clamp(Math.min(width / 1080, height / 690), 0.54, 1.0);
+    computeLayout(width, height, viewport) {
+      const plateBaseW = 360;
+      const plateBaseH = 310;
+      const safeTop = viewport ? viewport.safeTop : 76;
+      const safeBottom = viewport ? viewport.safeBottom : 56;
+      const safeW = viewport ? viewport.safeWidth : Math.max(1, width - 40);
+      const safeH = viewport ? viewport.safeHeight : Math.max(1, height - safeTop - safeBottom);
+
+      // Reserve headroom above the plate so glaciers & mountains breathe on taller screens
+      const isPortrait = viewport ? viewport.isPortrait : height > width;
+      const maxScaleW = safeW / (plateBaseW + 24);
+      const maxScaleH = safeH / (plateBaseH + 22);
+      const vistaTargetScale = isPortrait
+        ? Math.min(safeW / (plateBaseW + 44), height / 690)
+        : Math.min(width / 1080, height / 690);
+      const scale = clamp(Math.min(maxScaleW, maxScaleH, vistaTargetScale), 0.48, 1.12);
+
+      const plateW = plateBaseW * scale;
+      const plateH = plateBaseH * scale;
       const cx = width * 0.5;
-      const cy = height * 0.65;
+
+      // Anchor toward lower portion of the safe area while keeping the full station clear of HUD
+      const idealCy = height * 0.65;
+      const minCy = safeTop + plateH * 0.5 + 6;
+      const maxCy = height - safeBottom - plateH * 0.5 - 6;
+      const cy = maxCy >= minCy ? clamp(idealCy, minCy, maxCy) : safeTop + safeH * 0.5;
+
       this.layout = {
         cx,
         cy,
         scale,
-        plateW: 360 * scale,
-        plateH: 310 * scale,
+        plateW,
+        plateH,
         valveX: cx + 108 * scale,
         valveY: cy + 74 * scale,
         valveR: 34 * scale,

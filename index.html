@@ -2,13 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#071422" />
   <title>Fjord Manometer</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div id="game-shell" class="game-shell">
     <canvas id="game-canvas" aria-label="Fjord Manometer game canvas"></canvas>
+    <noscript>
+      <div class="overlay">
+        <div class="overlay-card compact">
+          <h1 class="title small">JavaScript Required</h1>
+          <p class="subtitle">Enable JavaScript to run the Fjord Manometer canvas environment.</p>
+        </div>
+      </div>
+    </noscript>
 
     <!-- Minimal top HUD bar (shown while active) -->
     <header id="hud-bar" class="hud-bar hidden" aria-live="polite">

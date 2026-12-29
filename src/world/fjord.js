@@ -123,8 +123,9 @@
       );
     }
 
-    render(ctx, width, height, particles) {
+    render(ctx, width, height, particles, viewport) {
       const P = FM.CONFIG.PALETTE;
+      const envScale = viewport ? viewport.envScale : 1;
       const baseWaterY = this.getWaterlineY(height);
       const horizonY = height * FM.CONFIG.FJORD.waterlineRatio;
 
@@ -133,7 +134,7 @@
       this._drawFarMountains(ctx, width, horizonY, P);
       this._drawCenterGlacier(ctx, width, horizonY, P);
       this._drawMidFjordWalls(ctx, width, horizonY, P);
-      this._drawLighthouse(ctx, width, horizonY, P);
+      this._drawLighthouse(ctx, width, horizonY, P, envScale);
 
       // Distant drifting snow & low valley mist between glaciers and water
       if (particles) {
@@ -142,11 +143,11 @@
       }
 
       this._drawWaterAndReflections(ctx, width, height, baseWaterY, horizonY, P);
-      this._drawBrashIce(ctx, width, baseWaterY, P);
-      this._drawIcebergs(ctx, width, baseWaterY, 0, P);
+      this._drawBrashIce(ctx, width, baseWaterY, P, envScale);
+      this._drawIcebergs(ctx, width, baseWaterY, 0, P, envScale);
       this._drawForegroundWaves(ctx, width, height, baseWaterY, P);
-      this._drawIcebergs(ctx, width, baseWaterY, 1, P);
-      this._drawPierAndBuoy(ctx, width, height, baseWaterY, P);
+      this._drawIcebergs(ctx, width, baseWaterY, 1, P, envScale);
+      this._drawPierAndBuoy(ctx, width, height, baseWaterY, horizonY, P, envScale);
       this._drawShoreIceShelves(ctx, width, height, baseWaterY, P);
     }
 
@@ -495,9 +496,10 @@
       ctx.stroke();
     }
 
-    _drawLighthouse(ctx, width, horizonY, P) {
+    _drawLighthouse(ctx, width, horizonY, P, envScale = 1) {
       const lx = width * 0.205;
       const ly = horizonY * 0.53;
+      const s = envScale;
       const period = FM.CONFIG.FJORD.lighthousePeriodSeconds;
       const sweep = Math.sin((this.time * Math.PI * 2) / period);
       const beamIntensity = Math.max(0.2, 0.58 + 0.42 * sweep);
@@ -506,9 +508,9 @@
       ctx.save();
       ctx.globalCompositeOperation = "screen";
       const beamAngle = -0.05 + sweep * 0.15;
-      const beamLen = Math.max(width * 0.44, 300);
+      const beamLen = Math.max(width * 0.44, 240 * s);
       const lampX = lx;
-      const lampY = ly - 28;
+      const lampY = ly - 28 * s;
 
       const grad = ctx.createLinearGradient(
         lampX,
@@ -538,29 +540,29 @@
       // Tower silhouette dusted with frost
       ctx.fillStyle = "#e4e3dc";
       ctx.beginPath();
-      ctx.moveTo(lx - 6, ly + 4);
-      ctx.lineTo(lx - 3.6, ly - 25);
-      ctx.lineTo(lx + 3.6, ly - 25);
-      ctx.lineTo(lx + 6, ly + 4);
+      ctx.moveTo(lx - 6 * s, ly + 4 * s);
+      ctx.lineTo(lx - 3.6 * s, ly - 25 * s);
+      ctx.lineTo(lx + 3.6 * s, ly - 25 * s);
+      ctx.lineTo(lx + 6 * s, ly + 4 * s);
       ctx.closePath();
       ctx.fill();
 
       ctx.fillStyle = "#ae3c32";
-      ctx.fillRect(lx - 4.7, ly - 14, 9.4, 6);
+      ctx.fillRect(lx - 4.7 * s, ly - 14 * s, 9.4 * s, 6 * s);
       ctx.beginPath();
-      ctx.moveTo(lx - 5, ly - 26);
-      ctx.lineTo(lx, ly - 33);
-      ctx.lineTo(lx + 5, ly - 26);
+      ctx.moveTo(lx - 5 * s, ly - 26 * s);
+      ctx.lineTo(lx, ly - 33 * s);
+      ctx.lineTo(lx + 5 * s, ly - 26 * s);
       ctx.closePath();
       ctx.fill();
 
-      const halo = ctx.createRadialGradient(lampX, lampY, 1, lampX, lampY, 22);
+      const halo = ctx.createRadialGradient(lampX, lampY, 1, lampX, lampY, 22 * s);
       halo.addColorStop(0, "rgba(255, 248, 214, 0.96)");
       halo.addColorStop(0.35, "rgba(255, 224, 145, 0.48)");
       halo.addColorStop(1, "rgba(255, 224, 145, 0)");
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(lampX, lampY, 22, 0, Math.PI * 2);
+      ctx.arc(lampX, lampY, 22 * s, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -616,24 +618,26 @@
       ctx.fill();
     }
 
-    _drawBrashIce(ctx, width, baseWaterY, P) {
+    _drawBrashIce(ctx, width, baseWaterY, P, envScale = 1) {
       // Scattered glacial ice chunks bobbing near the calving glacier terminus
       for (let i = 0; i < this.brashIce.length; i += 1) {
         const c = this.brashIce[i];
-        const x = c.x * width + Math.sin(this.time * 0.45 + c.phase) * 6;
-        const y = this.getWaveSurfaceY(x, baseWaterY + 2 + (i % 4) * 5, c.phase * 0.4, 0.5);
+        const x = c.x * width + Math.sin(this.time * 0.45 + c.phase) * 6 * envScale;
+        const y = this.getWaveSurfaceY(x, baseWaterY + (2 + (i % 4) * 5) * envScale, c.phase * 0.4, 0.5);
+        const rw = c.w * envScale;
+        const rh = c.h * envScale;
         ctx.fillStyle = "rgba(216, 242, 252, 0.68)";
         ctx.beginPath();
-        ctx.ellipse(x, y, c.w, c.h, 0, 0, Math.PI * 2);
+        ctx.ellipse(x, y, rw, rh, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = P.iceUnder;
-        ctx.fillRect(x - c.w * 0.7, y + c.h * 0.4, c.w * 1.4, 2.2);
+        ctx.fillRect(x - rw * 0.7, y + rh * 0.4, rw * 1.4, 2.2 * envScale);
       }
     }
 
-    _drawIcebergs(ctx, width, baseWaterY, depthLayer, P) {
-      const yOffset = depthLayer === 0 ? 10 : 42;
-      const amp = depthLayer === 0 ? 0.8 : 1.15;
+    _drawIcebergs(ctx, width, baseWaterY, depthLayer, P, envScale = 1) {
+      const yOffset = (depthLayer === 0 ? 10 : 42) * envScale;
+      const amp = (depthLayer === 0 ? 0.8 : 1.15) * envScale;
       const phase = depthLayer === 0 ? 1.4 : 3.2;
 
       for (let i = 0; i < this.icebergs.length; i += 1) {
@@ -648,8 +652,8 @@
         ctx.translate(bx, by);
         ctx.rotate(tilt);
 
-        const hw = b.w * 0.5;
-        const h = b.h;
+        const hw = b.w * 0.5 * envScale;
+        const h = b.h * envScale;
 
         // Underwater turquoise keel glow
         const keel = ctx.createRadialGradient(0, 4, 2, 0, 6, hw * 1.08);
@@ -778,15 +782,17 @@
       }
     }
 
-    _drawPierAndBuoy(ctx, width, height, baseWaterY, P) {
+    _drawPierAndBuoy(ctx, width, height, baseWaterY, horizonY, P, envScale = 1) {
+      const s = envScale;
       // Bobbing iron mooring buoy dusted with rime ice
       const buoyX = width * 0.81;
-      const buoyY = this.getWaveSurfaceY(buoyX, baseWaterY + 18, 1.9, 1.0);
+      const buoyY = this.getWaveSurfaceY(buoyX, baseWaterY + 18 * s, 1.9, s);
       const tilt = Math.cos(buoyX * 0.011 + this.time * 1.35 + 1.9) * 0.16;
 
       ctx.save();
       ctx.translate(buoyX, buoyY);
       ctx.rotate(tilt);
+      ctx.scale(s, s);
       ctx.fillStyle = "#34414a";
       ctx.beginPath();
       ctx.ellipse(0, 0, 14, 7, 0, 0, Math.PI * 2);
@@ -806,34 +812,36 @@
 
       // Weathered wooden pier on the left capped with snow and delicate icicles
       const pierW = width * 0.24;
-      const pierTopY = height * 0.7;
+      const pierTopY = Math.max(height * 0.7, horizonY + 18 * s);
       const pilingPositions = [0.055, 0.125, 0.2];
+      const beamH = 12 * s;
+      const pilingW = 12 * s;
 
       for (let i = 0; i < pilingPositions.length; i += 1) {
         const px = width * pilingPositions[i];
         ctx.fillStyle = P.woodMid;
-        ctx.fillRect(px - 6, pierTopY - 9, 12, height - pierTopY + 16);
+        ctx.fillRect(px - pilingW * 0.5, pierTopY - 9 * s, pilingW, height - pierTopY + 16);
         ctx.fillStyle = P.woodDark;
-        ctx.fillRect(px + 2, pierTopY - 9, 4, height - pierTopY + 16);
+        ctx.fillRect(px + pilingW * 0.16, pierTopY - 9 * s, pilingW * 0.34, height - pierTopY + 16);
         // Snow cap on each piling head
         ctx.fillStyle = P.iceTop;
         ctx.beginPath();
-        ctx.ellipse(px, pierTopY - 9, 7.5, 3.2, 0, Math.PI, Math.PI * 2);
+        ctx.ellipse(px, pierTopY - 9 * s, 7.5 * s, 3.2 * s, 0, Math.PI, Math.PI * 2);
         ctx.fill();
       }
 
       // Pier deck beam
       ctx.fillStyle = P.woodDark;
-      ctx.fillRect(0, pierTopY, pierW, 12);
+      ctx.fillRect(0, pierTopY, pierW, beamH);
       ctx.fillStyle = P.woodLight;
-      ctx.fillRect(0, pierTopY, pierW, 3);
+      ctx.fillRect(0, pierTopY, pierW, 3 * s);
 
       // Fresh snow drift sitting along top of pier beam
       ctx.fillStyle = P.snowBright;
       ctx.beginPath();
       ctx.moveTo(0, pierTopY + 1);
-      for (let x = 0; x <= pierW; x += 24) {
-        ctx.lineTo(x, pierTopY - 3.5 - Math.sin(x * 0.06) * 2.2);
+      for (let x = 0; x <= pierW; x += 24 * s) {
+        ctx.lineTo(x, pierTopY - (3.5 + Math.sin(x * 0.06) * 2.2) * s);
       }
       ctx.lineTo(pierW, pierTopY + 2);
       ctx.closePath();
@@ -841,12 +849,13 @@
 
       // Delicate hanging icicles along the underside of the pier beam
       ctx.fillStyle = "rgba(216, 244, 252, 0.78)";
-      for (let x = 18; x < pierW - 8; x += 19) {
-        const len = 7 + ((x * 13) % 12);
+      const icicleStep = Math.max(12, 19 * s);
+      for (let x = 16 * s; x < pierW - 8 * s; x += icicleStep) {
+        const len = (7 + ((Math.round(x) * 13) % 12)) * s;
         ctx.beginPath();
-        ctx.moveTo(x - 2.2, pierTopY + 11);
-        ctx.lineTo(x, pierTopY + 11 + len);
-        ctx.lineTo(x + 2.2, pierTopY + 11);
+        ctx.moveTo(x - 2.2 * s, pierTopY + beamH - 1);
+        ctx.lineTo(x, pierTopY + beamH - 1 + len);
+        ctx.lineTo(x + 2.2 * s, pierTopY + beamH - 1);
         ctx.closePath();
         ctx.fill();
       }

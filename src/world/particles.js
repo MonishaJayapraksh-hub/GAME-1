@@ -16,6 +16,28 @@
       this.initialized = false;
     }
 
+    resize(width, height, prevWidth = 0, prevHeight = 0) {
+      if (!this.initialized || prevWidth <= 0 || prevHeight <= 0) {
+        this.initAmbient(width, height);
+        return;
+      }
+
+      const sx = width / prevWidth;
+      const sy = height / prevHeight;
+      const rescale = (arr) => {
+        for (let i = 0; i < arr.length; i += 1) {
+          arr[i].x *= sx;
+          arr[i].y *= sy;
+        }
+      };
+
+      rescale(this.mist);
+      rescale(this.spray);
+      rescale(this.snowFar);
+      rescale(this.snowNear);
+      rescale(this.steam);
+    }
+
     initAmbient(width, height) {
       const cfg = FM.CONFIG.PARTICLES;
       const waterline = height * FM.CONFIG.FJORD.waterlineRatio;

@@ -29,15 +29,17 @@
       this.input = new FM.InputManager(canvas, {
         onKeyPress: (code) => this._handleKeyPress(code),
         onPointerDown: (x, y) => this._handlePointerDown(x, y),
+        onPointerMove: (x, y) => this._handlePointerMove(x, y),
         onPointerUp: () => {
           this.manometer.draggingValve = false;
         },
       });
 
       this.engine = new FM.Engine(canvas, {
-        onResize: (w, h) => this._handleResize(w, h),
+        onResize: (w, h, dpr, viewport, prevW, prevH) =>
+          this._handleResize(w, h, dpr, viewport, prevW, prevH),
         onUpdate: (dt) => this.update(dt),
-        onRender: (ctx, w, h) => this.render(ctx, w, h),
+        onRender: (ctx, w, h, dt, viewport) => this.render(ctx, w, h, viewport),
       });
 
       this.hud.setState(this.state);
@@ -71,12 +73,15 @@
     setState(next) {
       this.state = next;
       this.manometer.draggingValve = false;
+      if (next !== "playing") {
+        this.canvas.classList.remove("is-hover-interactive");
+      }
       this.hud.setState(next);
     }
 
-    _handleResize(width, height) {
-      this.particles.initAmbient(width, height);
-      this.manometer.computeLayout(width, height);
+    _handleResize(width, height, dpr, viewport, prevW, prevH) {
+      this.particles.resize(width, height, prevW, prevH);
+      this.manometer.computeLayout(width, height, viewport);
     }
 
     _handleKeyPress(code) {
@@ -101,6 +106,13 @@
       if (this.manometer.hitTestValve(x, y)) {
         this.manometer.draggingValve = true;
       }
+    }
+
+    _handlePointerMove(x, y) {
+      const hoverValve =
+        this.state === "playing" &&
+        (this.manometer.draggingValve || this.manometer.hitTestValve(x, y));
+      this.canvas.classList.toggle("is-hover-interactive", hoverValve);
     }
 
     _getControls() {
@@ -134,10 +146,11 @@
       }
     }
 
-    render(ctx, width, height) {
-      ctx.clearRect(0, 0, width, height);
+    render(ctx, width, height, viewport) {
+      ctx.fillStyle = FM.CONFIG.PALETTE.skyTop;
+      ctx.fillRect(0, 0, width, height);
 
-      this.fjord.render(ctx, width, height, this.particles);
+      this.fjord.render(ctx, width, height, this.particles, viewport);
       this.manometer.render(ctx, this.particles);
       this.particles.renderSteam(ctx);
       this.particles.renderSpray(ctx);

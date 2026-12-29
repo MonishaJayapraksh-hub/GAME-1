@@ -65,9 +65,12 @@
     }
 
     renderDebug(ctx, engine, fjord, manometer) {
+      const vp = engine.viewport;
       const lines = [
         `FPS      : ${engine.fps}`,
         `Viewport : ${engine.width}x${engine.height} @${engine.dpr.toFixed(2)}x`,
+        `Layout   : env ${vp.envScale.toFixed(2)}x | stn ${manometer.layout.scale.toFixed(2)}x`,
+        `SafeArea : top ${vp.safeTop} / bot ${vp.safeBottom} (${vp.isPortrait ? "port" : "land"})`,
         `Pressure : ${manometer.pressure.toFixed(2)} kPa (${manometer.getZone()})`,
         `Tide     : ${fjord.tideHeight.toFixed(2)} m  (surge ${fjord.surge.toFixed(2)})`,
         `Intake   : ${(manometer.intakeDamp * 100).toFixed(0)}%`,
@@ -75,18 +78,20 @@
       ];
 
       ctx.save();
+      const boxW = Math.min(286, Math.max(220, engine.width - 32));
+      const boxY = Math.max(12, vp.safeTop + 6);
       ctx.fillStyle = "rgba(8, 16, 22, 0.78)";
       ctx.strokeStyle = "rgba(142, 179, 189, 0.35)";
       ctx.lineWidth = 1;
-      ctx.fillRect(16, 78, 250, lines.length * 16 + 16);
-      ctx.strokeRect(16, 78, 250, lines.length * 16 + 16);
+      ctx.fillRect(16, boxY, boxW, lines.length * 16 + 16);
+      ctx.strokeRect(16, boxY, boxW, lines.length * 16 + 16);
 
       ctx.fillStyle = "#c8e3e8";
       ctx.font = "12px Consolas, monospace";
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
       for (let i = 0; i < lines.length; i += 1) {
-        ctx.fillText(lines[i], 26, 86 + i * 16);
+        ctx.fillText(lines[i], 26, boxY + 8 + i * 16);
       }
       ctx.restore();
     }
