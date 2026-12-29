@@ -101,6 +101,9 @@
         this.resetSession();
       } else if (code === "KeyC" && this.state === "playing") {
         this.manometer.valveTrim = 0;
+      } else if (code === "KeyL" && this.state === "playing") {
+        this.manometer.tanksLinked = !this.manometer.tanksLinked;
+        this.audio.playDialTap();
       } else if (code === "Digit1" && this.state === "playing") {
         this.manometer.setIntakeNormalized(0.1);
       } else if (code === "Digit2" && this.state === "playing") {

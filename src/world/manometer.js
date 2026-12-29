@@ -85,6 +85,7 @@
       this.stability = 100;
       this.isBalanced = false;
       this.equalizing = false;
+      this.tanksLinked = false; // linked cross-manifold between GLACIER & FLOE tanks
       this.balanceTime = 0;
       this.bestBalanceTime = 0;
       this.warningPulse = 0;
@@ -188,6 +189,11 @@
         return "dial";
       }
 
+      // 4.5. Cross-link manifold valve joining GLACIER & FLOE tanks
+      if (Math.hypot(p.x - LOCAL.utube.midCx, p.y - -116) <= 13) {
+        return "crossLink";
+      }
+
       // 5. U-bend equalizer petcock beneath the center of the U-tube
       const u = LOCAL.utube;
       if (Math.hypot(p.x - u.midCx, p.y - (u.bridgeY + 10)) <= 16) {
@@ -285,6 +291,13 @@
         const impulse = (Math.random() < 0.5 ? -1 : 1) * (160 + Math.random() * 90);
         this.needleVel += impulse;
         this.dialTapFlash = 1.0;
+        if (audio) audio.playDialTap();
+        return comp;
+      }
+
+      if (comp === "crossLink") {
+        this.tanksLinked = !this.tanksLinked;
+        this.utubeRipple = 0.65;
         if (audio) audio.playDialTap();
         return comp;
       }
@@ -461,7 +474,16 @@
         this.utubeRipple = Math.max(this.utubeRipple, 0.3);
       }
 
+      // Linked tank cross-manifold management (transfers pressure between GLACIER & FLOE tanks)
+      if (this.tanksLinked) {
+        const diff = this.pressure - this.glacierPressure;
+        const flow = diff * Math.min(1, dt * 1.15);
+        this.pressure -= flow * 0.5;
+        this.glacierPressure += flow * 0.5;
+      }
+
       this.pressure = clamp(this.pressure, cfg.minPressure, cfg.maxPressure);
+      this.glacierPressure = clamp(this.glacierPressure, cfg.minPressure, cfg.maxPressure);
 
       // Differential pressure ΔP = FLOE - GLACIER
       this.deltaP = this.pressure - this.glacierPressure;
@@ -768,6 +790,15 @@
         [
           [gt.cx, gt.bodyTop - gt.domeR],
           [gt.cx, -116],
+          [ft.cx, -116],
+          [ft.cx, ft.bodyTop - ft.domeR],
+        ],
+        8,
+        P
+      );
+      this._drawBrassPipe(
+        ctx,
+        [
           [u.leftCx, -116],
           [u.leftCx, u.topY - 2],
         ],
@@ -777,14 +808,40 @@
       this._drawBrassPipe(
         ctx,
         [
-          [ft.cx, ft.bodyTop - ft.domeR],
-          [ft.cx, -116],
           [u.rightCx, -116],
           [u.rightCx, u.topY - 2],
         ],
         8,
         P
       );
+
+      // Animated cross-link flow stream when tanks are linked
+      if (this.tanksLinked) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(107, 224, 189, 0.85)";
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([5, 6]);
+        ctx.lineDashOffset = -(this.flowPhase * 18);
+        ctx.beginPath();
+        ctx.moveTo(gt.cx + 8, -116);
+        ctx.lineTo(ft.cx - 8, -116);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Interactive Cross-Link valve centered on the top tank manifold
+      const linkHover = this.hoverComponent === "crossLink";
+      ctx.fillStyle = this.tanksLinked ? "#3fbf9b" : linkHover ? P.brassLight : P.brassDark;
+      ctx.beginPath();
+      ctx.arc(u.midCx, -116, linkHover ? 8.5 : 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = this.tanksLinked ? "#aef2de" : P.brassMid;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = this.tanksLinked ? "#8ef0d2" : "rgba(210, 232, 240, 0.78)";
+      ctx.font = "700 7px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(this.tanksLinked ? "LINKED" : "LINK", u.midCx, -128);
 
       // Lower flanged liquid manifold lines coupling both tanks into the U-tube bay
       this._drawBrassPipe(
