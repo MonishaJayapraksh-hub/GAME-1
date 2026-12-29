@@ -110,6 +110,16 @@
         this.manometer.setIntakeNormalized(0.55);
       } else if (code === "Digit3" && this.state === "playing") {
         this.manometer.setIntakeNormalized(1.0);
+      } else if ((code === "Minus" || code === "BracketLeft") && this.state === "playing") {
+        const step = this.input.isAnyDown(["ShiftLeft", "ShiftRight"])
+          ? FM.CONFIG.MANOMETER.fineStep * 0.25
+          : FM.CONFIG.MANOMETER.fineStep;
+        this.manometer.nudgePressure(-step, this.particles, this.audio);
+      } else if ((code === "Equal" || code === "BracketRight") && this.state === "playing") {
+        const step = this.input.isAnyDown(["ShiftLeft", "ShiftRight"])
+          ? FM.CONFIG.MANOMETER.fineStep * 0.25
+          : FM.CONFIG.MANOMETER.fineStep;
+        this.manometer.nudgePressure(step, this.particles, this.audio);
       } else if (code === "Backquote" || code === "F3") {
         this.debugVisible = !this.debugVisible;
       }
@@ -139,20 +149,18 @@
       if (this.state !== "playing") return false;
       const comp = this.manometer.hitTestComponent(x, y);
       const dir = deltaY < 0 ? 1 : -1;
+      const fine = this.input.isAnyDown(["ShiftLeft", "ShiftRight"]);
       if (comp === "valve") {
-        this.manometer.adjustValveTrim(dir * 0.08);
+        this.manometer.adjustValveTrim(dir * (fine ? 0.02 : 0.08));
         return true;
       }
       if (comp === "intake") {
-        this.manometer.adjustIntake(dir * 0.06);
+        this.manometer.adjustIntake(dir * (fine ? 0.015 : 0.06));
         return true;
       }
-      if (comp === "pump" || comp === "dial") {
-        // Fine pressure nudge via mouse wheel over dial/pump
-        this.manometer.pressure = Math.max(
-          FM.CONFIG.MANOMETER.minPressure,
-          Math.min(FM.CONFIG.MANOMETER.maxPressure, this.manometer.pressure + dir * 2.5)
-        );
+      if (comp === "pump" || comp === "dial" || comp === "utube" || comp === "floeTank") {
+        const step = fine ? FM.CONFIG.MANOMETER.wheelFineStep : FM.CONFIG.MANOMETER.wheelStep;
+        this.manometer.nudgePressure(dir * step, this.particles, this.audio);
         return true;
       }
       return false;

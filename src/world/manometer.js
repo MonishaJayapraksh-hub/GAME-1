@@ -103,6 +103,7 @@
       this.dragStartY = 0;
       this.dragStartTrim = 0;
       this.pumpPressed = 0;
+      this.pumpAmount = 0;
       this.dialTapFlash = 0;
       this.utubeRipple = 0;
       this.utubeDragSide = null; // "left" | "right" when dragging a liquid column
@@ -255,6 +256,18 @@
     adjustIntake(delta) {
       const cfg = FM.CONFIG.MANOMETER;
       this.intakeDamp = clamp(this.intakeDamp + delta, cfg.intakeDampMin, cfg.intakeDampMax);
+    }
+
+    nudgePressure(delta, particles, audio) {
+      const cfg = FM.CONFIG.MANOMETER;
+      const next = clamp(this.pressure + delta, cfg.minPressure, cfg.maxPressure);
+      if (next === this.pressure) return;
+      this.pressure = next;
+      this.needleVel += Math.sign(delta) * 28;
+      if (particles && delta > 0) {
+        particles.emitBubble("right", 0.35 + Math.random() * 0.3);
+      }
+      if (audio) audio.playDialTap();
     }
 
     beginPointerInteraction(x, y, particles, audio) {
@@ -446,6 +459,7 @@
 
       const pumping = controls.pump || this.activeComponent === "pump";
       this.pumpPressed += ((pumping ? 1 : 0) - this.pumpPressed) * Math.min(1, dt * 18);
+      this.pumpAmount += ((pumping ? 1 : 0) - this.pumpAmount) * Math.min(1, dt * cfg.pumpRampSpeed);
 
       const prevFloe = this.pressure;
       const prevGlacier = this.glacierPressure;
@@ -463,8 +477,8 @@
         cfg.ambientPressureBase + fjord.tideHeight * cfg.tidePressureFactor * this.intakeDamp;
       this.pressure += (fjordTarget - this.pressure) * cfg.naturalDecay * this.intakeDamp * dt;
 
-      if (pumping) {
-        this.pressure += cfg.pumpRate * rateScale * dt;
+      if (this.pumpAmount > 0.01) {
+        this.pressure += cfg.pumpRate * this.pumpAmount * rateScale * dt;
       }
       if (this.valveOpen > 0.02) {
         this.pressure -= cfg.ventRate * this.valveOpen * dt;

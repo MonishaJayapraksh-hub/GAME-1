@@ -103,7 +103,11 @@
       equalizeBand: 5.0,          // ±kPa around ΔP = 0 counts as balanced
       equalizeRate: 28,           // kPa/s active bleed rate when equalizing
       pumpRate: 44,               // kPa/s when pressing W/Up
+      pumpRampSpeed: 10,          // smooth engagement ramp for pump control
       ventRate: 58,               // kPa/s at 100% valve open
+      fineStep: 1.0,              // kPa per [-]/[=] key press (0.25 with Shift)
+      wheelStep: 2.5,             // kPa per mouse wheel notch
+      wheelFineStep: 0.5,         // kPa per wheel notch while holding Shift
       naturalDecay: 0.35,         // subtle passive drift toward fjord baseline
       intakeDampMin: 0.25,
       intakeDampMax: 1.0,
