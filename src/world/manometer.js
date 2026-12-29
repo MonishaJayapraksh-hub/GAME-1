@@ -98,6 +98,7 @@
       this.pumpPressed = 0;
       this.dialTapFlash = 0;
       this.utubeRipple = 0;
+      this.utubeDragSide = null; // "left" | "right" when dragging a liquid column
       this.glacierRipple = 0;
       this.floeRipple = 0;
     }
@@ -282,6 +283,7 @@
       if (comp === "utube") {
         const local = this.screenToLocal(x, y);
         const tube = local.x < LOCAL.utube.midCx ? "left" : "right";
+        this.utubeDragSide = tube;
         this.utubeRipple = 1.0;
         const kick = (Math.random() < 0.5 ? -1 : 1) * 0.75;
         this.leftVel += tube === "left" ? kick : -kick;
@@ -339,6 +341,23 @@
         return true;
       }
 
+      if (this.activeComponent === "utube" && this.utubeDragSide) {
+        const u = LOCAL.utube;
+        const local = this.screenToLocal(x, y);
+        const norm = clamp((u.botY - local.y) / (u.botY - u.topY), 0.14, 0.86);
+        const targetLeft = this.utubeDragSide === "left" ? norm : 1.0 - norm;
+        const cfg = FM.CONFIG.MANOMETER;
+        const diffNorm = clamp((targetLeft - 0.5) / 0.42, -0.78, 0.78);
+        this.pressure = clamp(
+          this.glacierPressure + diffNorm * cfg.diffScaleMax,
+          cfg.minPressure,
+          cfg.maxPressure
+        );
+        this.utubeRipple = Math.max(this.utubeRipple, 0.45);
+        this.hoverComponent = "utube";
+        return true;
+      }
+
       if (this.activeComponent === "pump") {
         this.hoverComponent = "pump";
         return true;
@@ -350,6 +369,7 @@
 
     endPointerInteraction() {
       this.draggingValve = false;
+      this.utubeDragSide = null;
       this.activeComponent = null;
     }
 
@@ -1107,21 +1127,66 @@
         ctx.fillText(col.label, col.cx, u.topY - 12);
       }
 
-      // Live meniscus differential indicator line between left and right columns
-      if (Math.abs(meniscusY.left - meniscusY.right) > 4) {
+      // Center ΔP zero-balance datum line across the U-tube bay
+      const zeroY = (u.topY + u.botY) * 0.5;
+      ctx.save();
+      ctx.strokeStyle = "rgba(240, 202, 125, 0.42)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(u.leftCx - tubeW / 2 - 2, zeroY);
+      ctx.lineTo(u.rightCx + tubeW / 2 + 2, zeroY);
+      ctx.stroke();
+      ctx.restore();
+
+      // Live meniscus differential bracket, directional arrow & Δh badge
+      const diffPx = Math.abs(meniscusY.left - meniscusY.right);
+      if (diffPx > 4) {
+        const absDiff = Math.abs(this.deltaP);
+        const diffColor =
+          absDiff < 16 ? P.safeZone : absDiff < 32 ? P.warnZone : P.dangerZone;
+        const midY = (meniscusY.left + meniscusY.right) * 0.5;
+
         ctx.save();
-        ctx.strokeStyle = "rgba(240, 202, 125, 0.88)";
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = diffColor;
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(u.midCx, meniscusY.left);
         ctx.lineTo(u.midCx, meniscusY.right);
         ctx.stroke();
 
-        ctx.fillStyle = P.brassLight;
+        // Horizontal ticks pointing into each meniscus
         ctx.beginPath();
-        ctx.arc(u.midCx, meniscusY.left, 2.2, 0, Math.PI * 2);
-        ctx.arc(u.midCx, meniscusY.right, 2.2, 0, Math.PI * 2);
+        ctx.moveTo(u.leftCx + tubeW / 2, meniscusY.left);
+        ctx.lineTo(u.midCx, meniscusY.left);
+        ctx.moveTo(u.midCx, meniscusY.right);
+        ctx.lineTo(u.rightCx - tubeW / 2, meniscusY.right);
+        ctx.stroke();
+
+        ctx.fillStyle = diffColor;
+        ctx.beginPath();
+        ctx.arc(u.midCx, meniscusY.left, 2.4, 0, Math.PI * 2);
+        ctx.arc(u.midCx, meniscusY.right, 2.4, 0, Math.PI * 2);
         ctx.fill();
+
+        // Compact floating ΔP badge when columns have clear separation
+        if (diffPx > 18) {
+          const badgeText = `${this.deltaP >= 0 ? "+" : ""}${Math.round(this.deltaP)}`;
+          ctx.fillStyle = "rgba(8, 16, 22, 0.9)";
+          this._roundRect(ctx, u.midCx - 13, midY - 7, 26, 14, 3);
+          ctx.fill();
+          ctx.strokeStyle = diffColor;
+          ctx.lineWidth = 1;
+          this._roundRect(ctx, u.midCx - 13, midY - 7, 26, 14, 3);
+          ctx.stroke();
+
+          ctx.fillStyle = diffColor;
+          ctx.font = "700 8px Consolas, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(badgeText, u.midCx, midY + 0.5);
+          ctx.textBaseline = "alphabetic";
+        }
         ctx.restore();
       }
     }
