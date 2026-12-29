@@ -23,16 +23,23 @@
     <header id="hud-bar" class="hud-bar hidden" aria-live="polite">
       <div class="hud-group">
         <div class="hud-stat">
-          <span class="hud-label">PRESSURE</span>
+          <span class="hud-label">FLOE PRESSURE</span>
           <span id="hud-pressure" class="hud-value">0.0 kPa</span>
         </div>
         <div class="hud-stat">
-          <span class="hud-label">TIDE</span>
-          <span id="hud-tide" class="hud-value">+0.00 m</span>
+          <span class="hud-label">GLACIER TANK</span>
+          <span id="hud-glacier" class="hud-value">0.0 kPa</span>
         </div>
         <div class="hud-stat">
-          <span class="hud-label">VALVE</span>
-          <span id="hud-valve" class="hud-value">0%</span>
+          <span class="hud-label">DELTA P / LINK</span>
+          <span id="hud-delta" class="hud-value">+0.0 · ISO</span>
+        </div>
+        <div class="hud-stat hud-objective">
+          <span id="hud-objective-label" class="hud-label">OBJECTIVE: BALANCE 10s</span>
+          <div class="hud-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="hud-progress-fill" class="hud-progress-fill"></div>
+          </div>
+          <span id="hud-objective-value" class="hud-subvalue">0.0 / 10.0s</span>
         </div>
       </div>
 

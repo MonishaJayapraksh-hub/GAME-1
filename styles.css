@@ -135,6 +135,34 @@ body {
   }
 }
 
+.hud-objective {
+  min-width: 170px;
+}
+
+.hud-progress-track {
+  width: 100%;
+  height: 6px;
+  margin: 4px 0 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.hud-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brass) 0%, var(--jade) 100%);
+  transition: width 120ms linear;
+}
+
+.hud-subvalue {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--mist);
+}
+
 .hud-actions {
   display: flex;
   gap: 8px;

@@ -9,8 +9,11 @@
       this.bar = document.getElementById("hud-bar");
       this.controlsBar = document.getElementById("controls-bar");
       this.pressureEl = document.getElementById("hud-pressure");
-      this.tideEl = document.getElementById("hud-tide");
-      this.valveEl = document.getElementById("hud-valve");
+      this.glacierEl = document.getElementById("hud-glacier");
+      this.deltaEl = document.getElementById("hud-delta");
+      this.objectiveLabelEl = document.getElementById("hud-objective-label");
+      this.objectiveValueEl = document.getElementById("hud-objective-value");
+      this.progressFillEl = document.getElementById("hud-progress-fill");
 
       this.overlayTitle = document.getElementById("overlay-title");
       this.overlayPause = document.getElementById("overlay-pause");
@@ -54,14 +57,42 @@
       this.btnMute.textContent = enabled ? "Audio: On" : "Audio: Off";
     }
 
-    updateReadouts(manometer, fjord) {
+    updateReadouts(manometer) {
       const zone = manometer.getZone();
       this.pressureEl.textContent = `${manometer.pressure.toFixed(1)} kPa`;
       this.pressureEl.className = `hud-value status-${zone}`;
 
-      const sign = fjord.tideHeight >= 0 ? "+" : "";
-      this.tideEl.textContent = `${sign}${fjord.tideHeight.toFixed(2)} m`;
-      this.valveEl.textContent = `${Math.round(manometer.valveOpen * 100)}%`;
+      if (this.glacierEl) {
+        this.glacierEl.textContent = `${manometer.glacierPressure.toFixed(1)} kPa`;
+      }
+
+      if (this.deltaEl) {
+        const sign = manometer.deltaP >= 0 ? "+" : "";
+        const linkTag = manometer.tanksLinked ? "LNK" : "ISO";
+        this.deltaEl.textContent = manometer.isBalanced
+          ? `BAL · ${linkTag}`
+          : `${sign}${manometer.deltaP.toFixed(1)} · ${linkTag}`;
+        this.deltaEl.className = manometer.isBalanced
+          ? "hud-value status-safe"
+          : Math.abs(manometer.deltaP) < 32
+            ? "hud-value status-warn"
+            : "hud-value status-danger";
+      }
+
+      const goalSec = 10.0;
+      const pct = Math.min(100, (manometer.bestBalanceTime / goalSec) * 100);
+      if (this.progressFillEl) {
+        this.progressFillEl.style.width = `${pct.toFixed(1)}%`;
+      }
+      if (this.objectiveLabelEl && this.objectiveValueEl) {
+        if (pct >= 100) {
+          this.objectiveLabelEl.textContent = "OBJECTIVE COMPLETE";
+          this.objectiveValueEl.textContent = `Best ${manometer.bestBalanceTime.toFixed(1)}s · Stab ${Math.round(manometer.stability)}%`;
+        } else {
+          this.objectiveLabelEl.textContent = "OBJECTIVE: BALANCE 10s";
+          this.objectiveValueEl.textContent = `${manometer.bestBalanceTime.toFixed(1)} / ${goalSec.toFixed(1)}s (${Math.round(pct)}%)`;
+        }
+      }
     }
 
     renderDebug(ctx, engine, fjord, manometer) {
