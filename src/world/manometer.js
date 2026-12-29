@@ -1318,11 +1318,19 @@
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = "rgba(235, 252, 255, 0.78)";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(235, 252, 255, 0.84)";
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(col.x + 2, liqTop + wave);
         ctx.quadraticCurveTo(col.cx, liqTop - wave + 3, col.x + tubeW - 2, liqTop + wave);
+        ctx.stroke();
+
+        // Subtle secondary inner wave crest for richer liquid depth
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(col.x + 3, liqTop + wave + 5);
+        ctx.quadraticCurveTo(col.cx, liqTop - wave + 9, col.x + tubeW - 3, liqTop + wave + 5);
         ctx.stroke();
 
         if (particles) {

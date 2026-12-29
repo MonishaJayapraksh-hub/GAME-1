@@ -760,16 +760,25 @@
 
       // Subtle emerald aurora shimmer ripples across the dark fjord water
       const reflectX = width * 0.5;
-      for (let i = 0; i < 22; i += 1) {
-        const y = baseWaterY + 5 + i * ((height - baseWaterY) / 22);
-        const w = 110 + i * 18 + Math.sin(this.time * 1.45 + i * 0.9) * 24;
-        const shift = Math.sin(this.time * 1.15 + i * 0.7) * 14;
-        const alpha = (0.12 - (i / 22) * 0.09) * (0.85 + 0.15 * Math.sin(this.time * 2 + i));
+      for (let i = 0; i < 24; i += 1) {
+        const y = baseWaterY + 5 + i * ((height - baseWaterY) / 24);
+        const w = 110 + i * 18 + Math.sin(this.time * 1.45 + i * 0.9) * 26;
+        const shift = Math.sin(this.time * 1.15 + i * 0.7) * 16;
+        const alpha = (0.14 - (i / 24) * 0.1) * (0.85 + 0.15 * Math.sin(this.time * 2.2 + i));
         ctx.fillStyle =
           i % 3 === 0
-            ? `rgba(116, 224, 200, ${alpha * 0.85})`
-            : `rgba(218, 242, 250, ${alpha})`;
+            ? `rgba(116, 224, 200, ${alpha * 0.9})`
+            : `rgba(224, 246, 255, ${alpha})`;
         ctx.fillRect(reflectX - w * 0.5 + shift, y, w, 2);
+      }
+
+      // Crisp drifting frozen ice-slush sheen glints on the water surface
+      for (let i = 0; i < 12; i += 1) {
+        const gx = ((i * 97 + this.time * (14 + (i % 3) * 5)) % (width + 60)) - 30;
+        const gy = baseWaterY + 12 + (i % 5) * ((height - baseWaterY) * 0.16);
+        const twinkle = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(this.time * 3.1 + i * 1.7));
+        ctx.fillStyle = `rgba(232, 250, 255, ${twinkle * 0.38})`;
+        ctx.fillRect(gx, gy, 16 + (i % 3) * 10, 1.5);
       }
       ctx.restore();
 
