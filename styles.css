@@ -121,6 +121,18 @@ body {
 
 .hud-value.status-danger {
   color: var(--crimson);
+  animation: redline-pulse 0.85s ease-in-out infinite alternate;
+}
+
+@keyframes redline-pulse {
+  from {
+    opacity: 1;
+    text-shadow: 0 0 8px rgba(224, 90, 77, 0.45);
+  }
+  to {
+    opacity: 0.72;
+    text-shadow: 0 0 14px rgba(224, 90, 77, 0.9);
+  }
 }
 
 .hud-actions {

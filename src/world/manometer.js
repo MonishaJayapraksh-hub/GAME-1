@@ -63,6 +63,8 @@
 
       this.needlePressure = cfg.targetPressure;
       this.needleVel = 0;
+      this.peakPressure = cfg.targetPressure; // redline tell-tale marker
+      this.peakHoldTimer = 0;
 
       // Hydrostatic differential U-tube columns (leftCol + rightCol = 1.0)
       this.leftCol = 0.5;
@@ -420,6 +422,16 @@
       const needleAccel = needleErr * cfg.needleStiffness - this.needleVel * cfg.needleDamping;
       this.needleVel += needleAccel * dt;
       this.needlePressure += this.needleVel * dt;
+
+      // Peak-hold redline tell-tale marker
+      if (this.pressure >= this.peakPressure) {
+        this.peakPressure = this.pressure;
+        this.peakHoldTimer = 2.6;
+      } else if (this.peakHoldTimer > 0) {
+        this.peakHoldTimer -= dt;
+      } else {
+        this.peakPressure += (this.pressure - this.peakPressure) * Math.min(1, dt * 0.45);
+      }
 
       // True differential U-tube hydrostatics (conserves total liquid volume: left + right = 1)
       // Higher FLOE pressure pushes the right (FLO) leg down and lifts the left (GLC) leg up.
@@ -1120,8 +1132,20 @@
       const dy = LOCAL.dial.y;
       const r = LOCAL.dial.r;
       const isHover = this.hoverComponent === "dial";
+      const zone = this.getZone();
+      const isCritical = zone === "danger";
+      const pulse = 0.5 + 0.5 * Math.sin(this.warningPulse);
 
-      if (isHover || this.dialTapFlash > 0.02) {
+      // Pulsing critical redline outer aura
+      if (isCritical) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(224, 90, 77, ${0.32 + pulse * 0.58})`;
+        ctx.lineWidth = 4 + pulse * 3;
+        ctx.beginPath();
+        ctx.arc(dx, dy, LOCAL.dial.bezelR + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (isHover || this.dialTapFlash > 0.02) {
         ctx.save();
         ctx.strokeStyle =
           this.dialTapFlash > 0.02
@@ -1153,6 +1177,7 @@
       const toAngle = (val) =>
         startAngle + ((val - cfg.minPressure) / (cfg.maxPressure - cfg.minPressure)) * (endAngle - startAngle);
 
+      // Colored pressure bands: danger / warn / safe / warn / danger
       const bands = [
         [cfg.minPressure, cfg.warnBandLow, P.dangerZone],
         [cfg.warnBandLow, cfg.safeBandLow, P.warnZone],
@@ -1162,12 +1187,24 @@
       ];
       for (const [lo, hi, color] of bands) {
         ctx.strokeStyle = color;
-        ctx.lineWidth = 7;
+        ctx.lineWidth = 7.5;
         ctx.beginPath();
         ctx.arc(dx, dy, r - 10, toAngle(lo), toAngle(hi));
         ctx.stroke();
       }
 
+      // Prominent crimson REDLINE threshold pins (low & high)
+      for (const threshold of [cfg.warnBandLow, cfg.warnBandHigh]) {
+        const ta = toAngle(threshold);
+        ctx.strokeStyle = "#b8291f";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(dx + Math.cos(ta) * (r - 19), dy + Math.sin(ta) * (r - 19));
+        ctx.lineTo(dx + Math.cos(ta) * (r - 3), dy + Math.sin(ta) * (r - 3));
+        ctx.stroke();
+      }
+
+      // Tick marks & numbers
       ctx.strokeStyle = P.dialInk;
       ctx.fillStyle = P.dialInk;
       ctx.font = "700 8.5px Consolas, monospace";
@@ -1186,23 +1223,58 @@
         ctx.stroke();
 
         if (major) {
+          ctx.fillStyle = p >= cfg.warnBandHigh || p <= cfg.warnBandLow ? "#9e261d" : P.dialInk;
           ctx.fillText(String(p), dx + Math.cos(a) * (r - 29), dy + Math.sin(a) * (r - 29));
         }
       }
 
+      // Recessed digital pressure readout window inside lower dial face
+      const winW = 46;
+      const winH = 15;
+      const winX = dx - winW / 2;
+      const winY = dy + 16;
+      ctx.fillStyle = "#111b21";
+      this._roundRect(ctx, winX, winY, winW, winH, 3);
+      ctx.fill();
+      ctx.strokeStyle = isCritical ? P.dangerZone : "rgba(212, 166, 86, 0.55)";
+      ctx.lineWidth = 1;
+      this._roundRect(ctx, winX, winY, winW, winH, 3);
+      ctx.stroke();
+
+      ctx.fillStyle =
+        zone === "safe" ? "#6be0bd" : zone === "warn" ? "#f5be5b" : "#ff7b6b";
+      ctx.font = "700 9.5px Consolas, monospace";
+      ctx.fillText(this.pressure.toFixed(1), dx, winY + winH / 2 + 0.5);
+
       ctx.fillStyle = "#48545c";
-      ctx.font = "600 8.5px Consolas, monospace";
-      ctx.fillText("FLOE kPa", dx, dy + 22);
+      ctx.font = "700 7px Consolas, monospace";
+      ctx.fillText("FLOE kPa", dx, dy - 16);
 
-      const zone = this.getZone();
-      if (zone === "danger") {
-        const pulse = 0.5 + 0.5 * Math.sin(this.warningPulse);
-        ctx.fillStyle = `rgba(224, 90, 77, ${0.4 + pulse * 0.6})`;
-        ctx.beginPath();
-        ctx.arc(dx, dy + 35, 5, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // Dual pilot indicator lamps (SAFE / CRIT)
+      const lampY = dy + 39;
+      ctx.fillStyle = zone === "safe" ? "#48d4aa" : "#22403a";
+      ctx.beginPath();
+      ctx.arc(dx - 11, lampY, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isCritical ? `rgba(255, 86, 70, ${0.55 + pulse * 0.45})` : "#45211e";
+      ctx.beginPath();
+      ctx.arc(dx + 11, lampY, 3.8, 0, Math.PI * 2);
+      ctx.fill();
 
+      // Peak-hold crimson tell-tale needle
+      const pa = toAngle(clamp(this.peakPressure, cfg.minPressure, cfg.maxPressure));
+      ctx.save();
+      ctx.translate(dx, dy);
+      ctx.rotate(pa);
+      ctx.strokeStyle = "rgba(196, 48, 38, 0.85)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(r - 11, 0);
+      ctx.stroke();
+      ctx.restore();
+
+      // Primary damped spring needle
       const na = toAngle(clamp(this.needlePressure, cfg.minPressure, cfg.maxPressure));
       ctx.save();
       ctx.translate(dx, dy);
@@ -1215,7 +1287,7 @@
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = "#1d2226";
+      ctx.fillStyle = isCritical ? "#a8241c" : "#1d2226";
       ctx.beginPath();
       ctx.moveTo(-12, 2.6);
       ctx.lineTo(r - 10, 0);
@@ -1239,6 +1311,18 @@
         ctx.arc(dx, dy, r - 2, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      // Critical redline alert badge directly beneath the dial when in danger zone
+      if (isCritical) {
+        const label = this.pressure > cfg.warnBandHigh ? "HIGH REDLINE" : "LOW PRESSURE";
+        ctx.fillStyle = `rgba(180, 42, 34, ${0.72 + pulse * 0.25})`;
+        this._roundRect(ctx, dx - 40, dy + LOCAL.dial.bezelR - 14, 80, 15, 4);
+        ctx.fill();
+        ctx.fillStyle = "#fff1ee";
+        ctx.font = "700 8.5px Consolas, monospace";
+        ctx.fillText(label, dx, dy + LOCAL.dial.bezelR - 6);
+      }
+      ctx.textBaseline = "alphabetic";
     }
 
     _drawIntakeSlider(ctx, P) {
