@@ -155,13 +155,46 @@
     resetSession() {
       this.fjord.reset();
       this.manometer.reset();
+      this.particles.steam.length = 0;
+      this.particles.bubbles.length = 0;
+      this.redlineBeepTimer = 0;
       this.level1TimeLeft = 60.0;
       this.dualTimeLeft = 45.0;
       this.dualHoldTime = 0;
       this.dualFailed = false;
       this.dualComplete = false;
       this.completeShown = false;
+
+      if (this.dualMode) {
+        this.manometer.pressure = 40;
+        this.manometer.glacierPressure = 68;
+        this.manometer.tanksLinked = true;
+      } else if (this.tutorialMode) {
+        this.manometer.pressure = 48;
+        this.manometer.glacierPressure = 54;
+        this.manometer.tanksLinked = false;
+        this.tutorialStep = 0;
+        this.tutorialDone = false;
+        this.hud.updateTutorial(true, 0, this.tutorialSteps, false);
+      }
+
       this.hud.setCompleteVisible(false);
+      this.hud.updateReadouts(
+        this.manometer,
+        this.fjord,
+        this.dualMode
+          ? {
+              active: true,
+              floeOk: false,
+              glcOk: true,
+              holdTime: 0,
+              goalSec: this.dualGoalSec,
+              timeLeft: this.dualTimeLeft,
+              complete: false,
+            }
+          : null,
+        this.tutorialMode ? null : this.dualMode ? this.dualTimeLeft : this.level1TimeLeft
+      );
       this.setState("playing");
     }
 
