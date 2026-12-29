@@ -193,6 +193,81 @@ body {
   animation: redline-pulse 0.65s ease-in-out infinite alternate;
 }
 
+/* Guided Tutorial Room card */
+.tutorial-card {
+  position: absolute;
+  left: calc(16px + env(safe-area-inset-left, 0px));
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  width: min(310px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: rgba(11, 24, 34, 0.88);
+  border: 1px solid rgba(212, 166, 86, 0.48);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  z-index: 16;
+}
+
+.tutorial-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.tutorial-header .eyebrow {
+  margin: 0;
+  font-size: 10px;
+}
+
+.tutorial-skip {
+  border: none;
+  background: transparent;
+  color: var(--mist);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 4px;
+  text-decoration: underline;
+}
+
+.tutorial-skip:hover {
+  color: var(--brass-bright);
+}
+
+.tutorial-title {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--foam);
+}
+
+.tutorial-body {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #b7ccd3;
+}
+
+.tutorial-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.t-dot {
+  width: 18px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.t-dot.done {
+  background: var(--jade);
+}
+
+.t-dot.active {
+  background: var(--brass);
+}
+
 .hud-actions {
   display: flex;
   gap: 8px;

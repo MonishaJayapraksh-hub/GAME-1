@@ -10,6 +10,27 @@
     constructor(canvas) {
       this.canvas = canvas;
       this.state = "title"; // "title" | "playing" | "paused"
+      this.tutorialMode = false;
+      this.tutorialStep = 0;
+      this.tutorialDone = false;
+      this.tutorialSteps = [
+        {
+          title: "Pressurize the Floe Tank",
+          body: "Hold W / ↑ or click ▲ PUMP until FLOE pressure rises above 58 kPa.",
+        },
+        {
+          title: "Vent Excess Steam",
+          body: "Hold S / ↓ / Space or the red VENT wheel to bring pressure below 52 kPa.",
+        },
+        {
+          title: "Link Connected Tanks",
+          body: "Press L or click the top LINK valve to couple the GLACIER and FLOE tanks.",
+        },
+        {
+          title: "Align the U-Tube Columns",
+          body: "Hold E or drag either glass column until BALANCED holds for 2.0 seconds.",
+        },
+      ];
       this.debugVisible = false;
       this.hudTimer = 0;
 
@@ -20,6 +41,8 @@
 
       this.hud = new FM.HUDController({
         onStart: () => this.startGame(),
+        onStartTutorial: () => this.startTutorial(),
+        onExitTutorial: () => this.exitTutorial(),
         onResume: () => this.setState("playing"),
         onReset: () => this.resetSession(),
         onTogglePause: () => this.togglePause(),
@@ -53,7 +76,47 @@
     }
 
     startGame() {
+      this.tutorialMode = false;
+      this.hud.updateTutorial(false, 0, this.tutorialSteps, false);
       this.setState("playing");
+    }
+
+    startTutorial() {
+      this.fjord.reset();
+      this.manometer.reset();
+      this.manometer.pressure = 48;
+      this.manometer.glacierPressure = 54;
+      this.manometer.tanksLinked = false;
+      this.tutorialMode = true;
+      this.tutorialStep = 0;
+      this.tutorialDone = false;
+      this.setState("playing");
+      this.hud.updateTutorial(true, 0, this.tutorialSteps, false);
+    }
+
+    exitTutorial() {
+      this.tutorialMode = false;
+      this.hud.updateTutorial(false, 0, this.tutorialSteps, false);
+      this.resetSession();
+    }
+
+    _updateTutorial() {
+      if (!this.tutorialMode || this.tutorialDone) return;
+      const m = this.manometer;
+      let complete = false;
+      if (this.tutorialStep === 0 && m.pressure >= 58) complete = true;
+      else if (this.tutorialStep === 1 && m.pressure <= 52) complete = true;
+      else if (this.tutorialStep === 2 && m.tanksLinked) complete = true;
+      else if (this.tutorialStep === 3 && m.balanceTime >= 2.0) complete = true;
+
+      if (complete) {
+        this.tutorialStep += 1;
+        this.audio.playDialTap();
+        if (this.tutorialStep >= this.tutorialSteps.length) {
+          this.tutorialDone = true;
+        }
+        this.hud.updateTutorial(true, this.tutorialStep, this.tutorialSteps, this.tutorialDone);
+      }
     }
 
     resetSession() {
@@ -190,10 +253,12 @@
     update(dt) {
       if (this.state === "paused") return;
 
-      this.fjord.update(dt);
+      this.fjord.update(this.tutorialMode ? dt * 0.25 : dt);
       const controls = this._getControls();
       this.manometer.update(dt, this.fjord, controls, this.particles);
       this.particles.update(dt, this.engine.width, this.engine.height, this.fjord.windFactor);
+
+      this._updateTutorial();
 
       const zone = this.manometer.getZone();
       const dangerFactor = zone === "danger" ? 1 : zone === "warn" ? 0.4 : 0;

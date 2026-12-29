@@ -20,6 +20,15 @@
       this.overlayPause = document.getElementById("overlay-pause");
 
       this.btnStart = document.getElementById("btn-start");
+      this.btnTutorial = document.getElementById("btn-tutorial");
+      this.btnTutorialExit = document.getElementById("btn-tutorial-exit");
+      this.tutorialCard = document.getElementById("tutorial-card");
+      this.tutorialStepBadge = document.getElementById("tutorial-step-badge");
+      this.tutorialTitle = document.getElementById("tutorial-title");
+      this.tutorialBody = document.getElementById("tutorial-body");
+      this.tutorialDots = this.tutorialCard
+        ? Array.from(this.tutorialCard.querySelectorAll(".t-dot"))
+        : [];
       this.btnResume = document.getElementById("btn-resume");
       this.btnReset = document.getElementById("btn-reset");
       this.btnPause = document.getElementById("btn-pause");
@@ -27,6 +36,12 @@
 
       if (this.btnStart && actions.onStart) {
         this.btnStart.addEventListener("click", actions.onStart);
+      }
+      if (this.btnTutorial && actions.onStartTutorial) {
+        this.btnTutorial.addEventListener("click", actions.onStartTutorial);
+      }
+      if (this.btnTutorialExit && actions.onExitTutorial) {
+        this.btnTutorialExit.addEventListener("click", actions.onExitTutorial);
       }
       if (this.btnResume && actions.onResume) {
         this.btnResume.addEventListener("click", actions.onResume);
@@ -40,6 +55,33 @@
       if (this.btnMute && actions.onToggleMute) {
         this.btnMute.addEventListener("click", actions.onToggleMute);
       }
+    }
+
+    updateTutorial(visible, stepIndex, steps, done) {
+      if (!this.tutorialCard) return;
+      this.tutorialCard.classList.toggle("hidden", !visible);
+      if (!visible) return;
+
+      if (done) {
+        this.tutorialStepBadge.textContent = "TRAINING COMPLETE";
+        this.tutorialTitle.textContent = "Alignment Verified";
+        this.tutorialBody.textContent =
+          "You have mastered pumping, venting, tank linking, and U-tube alignment. Enter the live station whenever ready.";
+        this.btnTutorialExit.textContent = "Enter Live Station";
+        this.tutorialDots.forEach((dot) => {
+          dot.className = "t-dot done";
+        });
+        return;
+      }
+
+      const step = steps[stepIndex];
+      this.tutorialStepBadge.textContent = `STEP ${stepIndex + 1} / ${steps.length}`;
+      this.tutorialTitle.textContent = step.title;
+      this.tutorialBody.textContent = step.body;
+      this.btnTutorialExit.textContent = "Skip to Station";
+      this.tutorialDots.forEach((dot, i) => {
+        dot.className = i < stepIndex ? "t-dot done" : i === stepIndex ? "t-dot active" : "t-dot";
+      });
     }
 
     setState(state) {

@@ -53,6 +53,22 @@
       </div>
     </header>
 
+    <!-- Guided Tutorial Room card (shown in tutorial mode) -->
+    <aside id="tutorial-card" class="tutorial-card hidden" aria-live="polite">
+      <div class="tutorial-header">
+        <span id="tutorial-step-badge" class="eyebrow">STEP 1 / 4</span>
+        <button id="btn-tutorial-exit" class="tutorial-skip" type="button">Skip to Station</button>
+      </div>
+      <h3 id="tutorial-title" class="tutorial-title">Pressurize the Floe Tank</h3>
+      <p id="tutorial-body" class="tutorial-body">Hold W / ↑ or the ▲ PUMP button to raise FLOE pressure above 58 kPa.</p>
+      <div class="tutorial-dots" aria-hidden="true">
+        <span class="t-dot active"></span>
+        <span class="t-dot"></span>
+        <span class="t-dot"></span>
+        <span class="t-dot"></span>
+      </div>
+    </aside>
+
     <!-- Blowout / unsafe pressure warning banner -->
     <div id="warning-banner" class="warning-banner hidden" role="alert" aria-live="assertive"></div>
 
@@ -79,7 +95,10 @@
           Monitor tidal surges along the basalt narrows, balance the twin-column
           manometer, and keep the station pressure inside the green band.
         </p>
-        <button id="btn-start" class="primary-btn" type="button">Enter Station</button>
+        <div class="overlay-actions">
+          <button id="btn-start" class="primary-btn" type="button">Enter Station</button>
+          <button id="btn-tutorial" class="secondary-btn" type="button">Tutorial Room</button>
+        </div>
         <p class="hint">or press <kbd>Enter</kbd> / <kbd>Space</kbd></p>
       </div>
     </section>
