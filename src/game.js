@@ -40,6 +40,7 @@
       this.dualTimeLeft = 45.0;
       this.dualFailed = false;
       this.dualComplete = false;
+      this.level1TimeLeft = 60.0;
       this.hudTimer = 0;
 
       this.fjord = new FM.FjordEnvironment();
@@ -91,6 +92,7 @@
       this.dualMode = false;
       this.dualHoldTime = 0;
       this.dualComplete = false;
+      this.level1TimeLeft = 60.0;
       this.hud.updateTutorial(false, 0, this.tutorialSteps, false);
       this.setState("playing");
     }
@@ -153,6 +155,11 @@
     resetSession() {
       this.fjord.reset();
       this.manometer.reset();
+      this.level1TimeLeft = 60.0;
+      this.dualTimeLeft = 45.0;
+      this.dualHoldTime = 0;
+      this.dualFailed = false;
+      this.dualComplete = false;
       this.completeShown = false;
       this.hud.setCompleteVisible(false);
       this.setState("playing");
@@ -387,7 +394,20 @@
             complete: this.dualComplete,
           }
         : null;
-      this.hud.updateReadouts(this.manometer, this.fjord, dualState);
+      if (!this.tutorialMode && !this.dualMode && !this.manometer.level1Complete && !this.manometer.blowout) {
+        this.level1TimeLeft = Math.max(0, this.level1TimeLeft - dt);
+        if (this.level1TimeLeft <= 0) {
+          this.manometer.blowout = true;
+          this.manometer.blowoutReason = "LEVEL 1 TIME EXPIRED";
+        }
+      }
+
+      const challengeTimeLeft = this.tutorialMode
+        ? null
+        : this.dualMode
+          ? this.dualTimeLeft
+          : this.level1TimeLeft;
+      this.hud.updateReadouts(this.manometer, this.fjord, dualState, challengeTimeLeft);
     }
 
     render(ctx, width, height, viewport) {

@@ -11,6 +11,7 @@
       this.pressureEl = document.getElementById("hud-pressure");
       this.glacierEl = document.getElementById("hud-glacier");
       this.deltaEl = document.getElementById("hud-delta");
+      this.timerEl = document.getElementById("hud-timer");
       this.objectiveLabelEl = document.getElementById("hud-objective-label");
       this.objectiveValueEl = document.getElementById("hud-objective-value");
       this.progressFillEl = document.getElementById("hud-progress-fill");
@@ -142,7 +143,7 @@
       this.btnMute.textContent = enabled ? "Audio: On" : "Audio: Off";
     }
 
-    updateReadouts(manometer, fjord, dualState) {
+    updateReadouts(manometer, fjord, dualState, challengeTimeLeft) {
       const zone = manometer.getZone();
       const floeArrow = manometer.floeRate > 0.35 ? " ▲" : manometer.floeRate < -0.35 ? " ▼" : "";
       const glcArrow = manometer.glacierRate > 0.35 ? " ▲" : manometer.glacierRate < -0.35 ? " ▼" : "";
@@ -152,6 +153,24 @@
 
       if (this.glacierEl) {
         this.glacierEl.textContent = `${manometer.glacierPressure.toFixed(1)} kPa${glcArrow}`;
+      }
+
+      if (this.timerEl) {
+        if (typeof challengeTimeLeft === "number") {
+          const secs = Math.max(0, Math.ceil(challengeTimeLeft));
+          const m = Math.floor(secs / 60);
+          const s = secs % 60;
+          this.timerEl.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+          this.timerEl.className =
+            secs <= 10
+              ? "hud-value status-danger"
+              : secs <= 20
+                ? "hud-value status-warn"
+                : "hud-value";
+        } else {
+          this.timerEl.textContent = "--:--";
+          this.timerEl.className = "hud-value";
+        }
       }
 
       if (this.deltaEl) {
