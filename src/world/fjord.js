@@ -24,6 +24,8 @@
       this.calvingBlocks = [];
       this.calvingSplashes = [];
       this.calvingSurge = 0;
+      this.collisionSparks = [];
+      this.collisionCount = 0;
 
       // Deterministic stars for upper polar sky
       this.stars = [];
@@ -127,6 +129,45 @@
       }
       this.icebergWarning = channelWarn;
       this.icebergImpact += (channelImpact - this.icebergImpact) * Math.min(1, dt * 4);
+
+      // Iceberg-to-iceberg elastic collision detection & separation (same depth layer)
+      for (let i = 0; i < this.icebergs.length; i += 1) {
+        const a = this.icebergs[i];
+        for (let j = i + 1; j < this.icebergs.length; j += 1) {
+          const b = this.icebergs[j];
+          if (a.depth !== b.depth) continue;
+          const minSep = (a.w + b.w) * 0.00042; // normalized horizontal clearance
+          const dx = b.x - a.x;
+          const absDx = Math.abs(dx);
+          if (absDx < minSep && absDx > 0.0001) {
+            const dir = dx > 0 ? 1 : -1;
+            const overlap = (minSep - absDx) * 0.5;
+            a.x -= dir * overlap;
+            b.x += dir * overlap;
+            const tmp = a.speed;
+            a.speed = b.speed;
+            b.speed = tmp;
+            this.collisionCount += 1;
+            this.calvingSplashes.push({
+              uX: (a.x + b.x) * 0.5,
+              life: 0,
+              maxLife: 0.7,
+              size: 5,
+            });
+          }
+        }
+      }
+
+      // Iceberg-to-pier / buoy boundary bounce so sprites never clip through fixed obstacles
+      for (let i = 0; i < this.icebergs.length; i += 1) {
+        const b = this.icebergs[i];
+        if (b.depth === 1 && b.x < 0.25 && b.speed < 0) {
+          b.speed = Math.abs(b.speed);
+          b.x = 0.25;
+        } else if (b.depth === 1 && Math.abs(b.x - 0.81) < 0.032) {
+          b.speed = b.x < 0.81 ? -Math.abs(b.speed) : Math.abs(b.speed);
+        }
+      }
 
       // Periodic glacier calving events sending falling ice blocks & shockwave surges
       this.calvingTimer -= dt;
