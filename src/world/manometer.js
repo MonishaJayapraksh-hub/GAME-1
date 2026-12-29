@@ -83,6 +83,10 @@
       this.valveAngle = 0;
       this.intakeDamp = 0.72;
       this.stability = 100;
+      this.isBalanced = false;
+      this.equalizing = false;
+      this.balanceTime = 0;
+      this.bestBalanceTime = 0;
       this.warningPulse = 0;
       this.bubbleTimer = 0;
       this.meniscusPhase = 0;
@@ -184,8 +188,13 @@
         return "dial";
       }
 
-      // 5. Glass U-tube columns
+      // 5. U-bend equalizer petcock beneath the center of the U-tube
       const u = LOCAL.utube;
+      if (Math.hypot(p.x - u.midCx, p.y - (u.bridgeY + 10)) <= 16) {
+        return "equalizer";
+      }
+
+      // 6. Glass U-tube columns
       if (p.x >= u.hitX && p.x <= u.hitX + u.hitW && p.y >= u.hitY && p.y <= u.hitY + u.hitH) {
         return "utube";
       }
@@ -277,6 +286,16 @@
         this.needleVel += impulse;
         this.dialTapFlash = 1.0;
         if (audio) audio.playDialTap();
+        return comp;
+      }
+
+      if (comp === "equalizer") {
+        this.utubeRipple = 0.7;
+        if (particles) {
+          particles.emitBubble("left", Math.random());
+          particles.emitBubble("right", Math.random());
+        }
+        if (audio) audio.playGlassPing();
         return comp;
       }
 
@@ -432,10 +451,29 @@
       if (this.valveOpen > 0.02) {
         this.pressure -= cfg.ventRate * this.valveOpen * dt;
       }
+
+      // Core pressure equalization mechanic (hold E or U-bend equalizer petcock)
+      this.equalizing = Boolean(controls.equalize || this.activeComponent === "equalizer");
+      if (this.equalizing && Math.abs(this.glacierPressure - this.pressure) > 0.05) {
+        const diff = this.glacierPressure - this.pressure;
+        const step = Math.sign(diff) * Math.min(Math.abs(diff), cfg.equalizeRate * rateScale * dt);
+        this.pressure += step;
+        this.utubeRipple = Math.max(this.utubeRipple, 0.3);
+      }
+
       this.pressure = clamp(this.pressure, cfg.minPressure, cfg.maxPressure);
 
       // Differential pressure ΔP = FLOE - GLACIER
       this.deltaP = this.pressure - this.glacierPressure;
+      this.isBalanced = Math.abs(this.deltaP) <= cfg.equalizeBand;
+      if (this.isBalanced) {
+        this.balanceTime += dt;
+        if (this.balanceTime > this.bestBalanceTime) {
+          this.bestBalanceTime = this.balanceTime;
+        }
+      } else {
+        this.balanceTime = 0;
+      }
 
       // Spring-damper analog needle tracks FLOE/station pressure
       const needleErr = this.pressure - this.needlePressure;
@@ -1044,11 +1082,18 @@
       ctx.stroke();
       ctx.restore();
 
-      // Tiny brass drain petcock centered beneath the U-bend
-      ctx.fillStyle = P.brassDark;
-      ctx.fillRect(u.midCx - 3, u.bridgeY + 7, 6, 6);
-      ctx.fillStyle = P.brassMid;
-      ctx.fillRect(u.midCx - 6, u.bridgeY + 11, 12, 3);
+      // Interactive brass equalizer / drain petcock centered beneath the U-bend
+      const eqHover = this.hoverComponent === "equalizer" || this.equalizing;
+      ctx.fillStyle = eqHover ? P.brassLight : P.brassDark;
+      ctx.fillRect(u.midCx - 3, u.bridgeY + 7, 6, 7);
+      ctx.fillStyle = eqHover ? "#6be0bd" : P.brassMid;
+      ctx.fillRect(u.midCx - 8, u.bridgeY + 12, 16, 4);
+      if (eqHover) {
+        ctx.fillStyle = "rgba(107, 224, 189, 0.9)";
+        ctx.font = "700 7px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("EQ", u.midCx, u.bridgeY + 23);
+      }
 
       const zone = this.getZone();
       const rightColor =
@@ -1130,9 +1175,11 @@
       // Center ΔP zero-balance datum line across the U-tube bay
       const zeroY = (u.topY + u.botY) * 0.5;
       ctx.save();
-      ctx.strokeStyle = "rgba(240, 202, 125, 0.42)";
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = this.isBalanced
+        ? "rgba(87, 199, 168, 0.92)"
+        : "rgba(240, 202, 125, 0.42)";
+      ctx.lineWidth = this.isBalanced ? 2 : 1;
+      ctx.setLineDash(this.isBalanced ? [] : [3, 3]);
       ctx.beginPath();
       ctx.moveTo(u.leftCx - tubeW / 2 - 2, zeroY);
       ctx.lineTo(u.rightCx + tubeW / 2 + 2, zeroY);
@@ -1552,8 +1599,11 @@
       ctx.fillText("ΔP  FLOE − GLACIER", dpX + 10, dpY + dpH / 2);
 
       ctx.textAlign = "right";
-      ctx.fillStyle = diffColor;
-      ctx.fillText(`${sign}${this.deltaP.toFixed(1)} kPa`, dpX + dpW - 10, dpY + dpH / 2);
+      ctx.fillStyle = this.isBalanced ? P.safeZone : diffColor;
+      const statusText = this.isBalanced
+        ? `BALANCED · ${this.balanceTime.toFixed(1)}s`
+        : `${sign}${this.deltaP.toFixed(1)} kPa`;
+      ctx.fillText(statusText, dpX + dpW - 10, dpY + dpH / 2);
       ctx.textBaseline = "alphabetic";
 
       // Right: Station stability bar

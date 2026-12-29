@@ -100,6 +100,8 @@
       glacierMeltFactor: 9,       // kPa modulation from glacier surge/melt
       glacierPeriodSeconds: 26,
       diffScaleMax: 60,           // ±kPa full span on U-tube differential scale
+      equalizeBand: 5.0,          // ±kPa around ΔP = 0 counts as balanced
+      equalizeRate: 28,           // kPa/s active bleed rate when equalizing
       pumpRate: 44,               // kPa/s when pressing W/Up
       ventRate: 58,               // kPa/s at 100% valve open
       naturalDecay: 0.35,         // subtle passive drift toward fjord baseline

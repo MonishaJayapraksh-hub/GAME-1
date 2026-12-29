@@ -160,6 +160,7 @@
         return {
           pump: false,
           vent: false,
+          equalize: false,
           dampLeft: false,
           dampRight: false,
           precision: false,
@@ -168,6 +169,7 @@
       return {
         pump: this.input.isAnyDown(["KeyW", "ArrowUp"]),
         vent: this.input.isAnyDown(["KeyS", "ArrowDown", "Space"]),
+        equalize: this.input.isAnyDown(["KeyE"]),
         dampLeft: this.input.isAnyDown(["KeyA", "ArrowLeft"]),
         dampRight: this.input.isAnyDown(["KeyD", "ArrowRight"]),
         precision: this.input.isAnyDown(["ShiftLeft", "ShiftRight"]),
