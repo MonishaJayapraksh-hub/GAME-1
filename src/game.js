@@ -33,6 +33,7 @@
       ];
       this.debugVisible = false;
       this.helpVisible = false;
+      this.completeShown = false;
       this.hudTimer = 0;
 
       this.fjord = new FM.FjordEnvironment();
@@ -49,6 +50,7 @@
         onTogglePause: () => this.togglePause(),
         onToggleMute: () => this.toggleAudio(),
         onToggleHelp: () => this.toggleHelp(),
+        onContinueAfterWin: () => this.continueAfterWin(),
       });
 
       this.input = new FM.InputManager(canvas, {
@@ -124,6 +126,13 @@
     resetSession() {
       this.fjord.reset();
       this.manometer.reset();
+      this.completeShown = false;
+      this.hud.setCompleteVisible(false);
+      this.setState("playing");
+    }
+
+    continueAfterWin() {
+      this.hud.setCompleteVisible(false);
       this.setState("playing");
     }
 
@@ -276,6 +285,12 @@
       this.particles.update(dt, this.engine.width, this.engine.height, this.fjord.windFactor);
 
       this._updateTutorial();
+
+      if (!this.tutorialMode && this.manometer.level1Complete && !this.completeShown) {
+        this.completeShown = true;
+        this.hud.setCompleteVisible(true, this.manometer);
+        this.audio.playDialTap();
+      }
 
       const zone = this.manometer.getZone();
       const dangerFactor = zone === "danger" ? 1 : zone === "warn" ? 0.4 : 0;

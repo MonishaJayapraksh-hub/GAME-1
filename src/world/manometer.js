@@ -90,6 +90,9 @@
       this.tanksLinked = false; // linked cross-manifold between GLACIER & FLOE tanks
       this.balanceTime = 0;
       this.bestBalanceTime = 0;
+      this.safeHoldTime = 0;
+      this.levelScore = 0;
+      this.level1Complete = false;
       this.warningPulse = 0;
       this.unsafeTimer = 0;
       this.blowout = false;
@@ -557,6 +560,17 @@
         }
       } else {
         this.balanceTime = 0;
+      }
+
+      // Level 1 safe-pressure tracking & score rewards
+      const inSafeZone = this.getZone() === "safe" && !this.glacierUnsafe && !this.blowout;
+      if (inSafeZone) {
+        this.safeHoldTime = Math.min(10.0, this.safeHoldTime + dt);
+        this.levelScore += (this.isBalanced ? 20 : 10) * dt;
+        if (this.safeHoldTime >= 10.0 && !this.level1Complete) {
+          this.level1Complete = true;
+          this.levelScore += Math.round(this.stability * 2 + this.bestBalanceTime * 15);
+        }
       }
 
       // Spring-damper analog needle tracks FLOE/station pressure

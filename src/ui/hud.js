@@ -19,8 +19,12 @@
       this.overlayTitle = document.getElementById("overlay-title");
       this.overlayPause = document.getElementById("overlay-pause");
       this.overlayHelp = document.getElementById("overlay-help");
+      this.overlayComplete = document.getElementById("overlay-complete");
+      this.completeSummaryEl = document.getElementById("complete-summary");
 
       this.btnStart = document.getElementById("btn-start");
+      this.btnCompleteContinue = document.getElementById("btn-complete-continue");
+      this.btnCompleteReplay = document.getElementById("btn-complete-replay");
       this.btnHelp = document.getElementById("btn-help");
       this.btnHelpTitle = document.getElementById("btn-help-title");
       this.btnHelpClose = document.getElementById("btn-help-close");
@@ -67,6 +71,21 @@
       }
       if (this.btnHelpClose && actions.onToggleHelp) {
         this.btnHelpClose.addEventListener("click", actions.onToggleHelp);
+      }
+      if (this.btnCompleteContinue && actions.onContinueAfterWin) {
+        this.btnCompleteContinue.addEventListener("click", actions.onContinueAfterWin);
+      }
+      if (this.btnCompleteReplay && actions.onReset) {
+        this.btnCompleteReplay.addEventListener("click", actions.onReset);
+      }
+    }
+
+    setCompleteVisible(visible, manometer) {
+      if (!this.overlayComplete) return;
+      this.overlayComplete.classList.toggle("hidden", !visible);
+      if (visible && this.completeSummaryEl && manometer) {
+        this.completeSummaryEl.textContent =
+          `Score: ${Math.round(manometer.levelScore)} pts  ·  Best Balance: ${manometer.bestBalanceTime.toFixed(1)}s  ·  Stability: ${Math.round(manometer.stability)}%`;
       }
     }
 
@@ -145,17 +164,17 @@
       }
 
       const goalSec = 10.0;
-      const pct = Math.min(100, (manometer.bestBalanceTime / goalSec) * 100);
+      const pct = Math.min(100, (manometer.safeHoldTime / goalSec) * 100);
       if (this.progressFillEl) {
         this.progressFillEl.style.width = `${pct.toFixed(1)}%`;
       }
       if (this.objectiveLabelEl && this.objectiveValueEl) {
-        if (pct >= 100) {
-          this.objectiveLabelEl.textContent = "OBJECTIVE COMPLETE";
-          this.objectiveValueEl.textContent = `Best ${manometer.bestBalanceTime.toFixed(1)}s · Stab ${Math.round(manometer.stability)}%`;
+        if (manometer.level1Complete) {
+          this.objectiveLabelEl.textContent = "LEVEL 1 COMPLETE";
+          this.objectiveValueEl.textContent = `Score ${Math.round(manometer.levelScore)} pts · Stab ${Math.round(manometer.stability)}%`;
         } else {
-          this.objectiveLabelEl.textContent = "OBJECTIVE: BALANCE 10s";
-          this.objectiveValueEl.textContent = `${manometer.bestBalanceTime.toFixed(1)} / ${goalSec.toFixed(1)}s (${Math.round(pct)}%)`;
+          this.objectiveLabelEl.textContent = "LVL 1: SAFE PRESSURE 10s";
+          this.objectiveValueEl.textContent = `${manometer.safeHoldTime.toFixed(1)} / ${goalSec.toFixed(1)}s · ${Math.round(manometer.levelScore)} pts`;
         }
       }
 
