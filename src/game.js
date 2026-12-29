@@ -37,6 +37,8 @@
       this.dualMode = false;
       this.dualHoldTime = 0;
       this.dualGoalSec = 12.0;
+      this.dualTimeLeft = 45.0;
+      this.dualFailed = false;
       this.dualComplete = false;
       this.hudTimer = 0;
 
@@ -102,6 +104,8 @@
       this.tutorialMode = false;
       this.dualMode = true;
       this.dualHoldTime = 0;
+      this.dualTimeLeft = 45.0;
+      this.dualFailed = false;
       this.dualComplete = false;
       this.completeShown = false;
       this.hud.updateTutorial(false, 0, this.tutorialSteps, false);
@@ -346,17 +350,29 @@
       const dangerFactor = zone === "danger" ? 1 : zone === "warn" ? 0.4 : 0;
       this.audio.update(this.fjord.tideNormalized, this.manometer.valveOpen, dangerFactor);
 
-      // Continuous HUD update every frame for smooth real-time gauge tracking
+      // Simultaneous Dual Target balancing with decay & tight countdown timer
       const floeOk = this.manometer.pressure >= 42 && this.manometer.pressure <= 60;
       const glcOk = this.manometer.glacierPressure >= 56 && this.manometer.glacierPressure <= 74;
-      if (this.dualMode && !this.dualComplete && floeOk && glcOk && !this.manometer.blowout) {
-        this.dualHoldTime = Math.min(this.dualGoalSec, this.dualHoldTime + dt);
-        this.manometer.levelScore += 25 * dt;
-        if (this.dualHoldTime >= this.dualGoalSec) {
-          this.dualComplete = true;
-          this.completeShown = true;
-          this.hud.setCompleteVisible(true, this.manometer);
-          this.audio.playDialTap();
+      if (this.dualMode && !this.dualComplete && !this.dualFailed && !this.manometer.blowout) {
+        this.dualTimeLeft = Math.max(0, this.dualTimeLeft - dt);
+        if (floeOk && glcOk) {
+          this.dualHoldTime = Math.min(this.dualGoalSec, this.dualHoldTime + dt);
+          this.manometer.levelScore += 30 * dt;
+          if (this.dualHoldTime >= this.dualGoalSec) {
+            this.dualComplete = true;
+            this.completeShown = true;
+            this.hud.setCompleteVisible(true, this.manometer);
+            this.audio.playDialTap();
+          }
+        } else {
+          // Slipping off either target lane drains progress smoothly
+          this.dualHoldTime = Math.max(0, this.dualHoldTime - dt * 0.55);
+        }
+
+        if (this.dualTimeLeft <= 0 && !this.dualComplete) {
+          this.dualFailed = true;
+          this.manometer.blowout = true;
+          this.manometer.blowoutReason = "DUAL TARGET TIME EXPIRED";
         }
       }
 
@@ -367,6 +383,7 @@
             glcOk,
             holdTime: this.dualHoldTime,
             goalSec: this.dualGoalSec,
+            timeLeft: this.dualTimeLeft,
             complete: this.dualComplete,
           }
         : null;

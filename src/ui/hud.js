@@ -176,8 +176,9 @@
             : "DUAL: FLO 42–60 | GLC 56–74";
           const fOk = dualState.floeOk ? "✓" : "·";
           const gOk = dualState.glcOk ? "✓" : "·";
+          const tLeft = Math.ceil(dualState.timeLeft || 0);
           this.objectiveValueEl.textContent =
-            `FLO ${fOk}  GLC ${gOk}  ·  ${dualState.holdTime.toFixed(1)}/${dualState.goalSec.toFixed(0)}s`;
+            `FLO ${fOk}  GLC ${gOk} · ${dualState.holdTime.toFixed(1)}/${dualState.goalSec.toFixed(0)}s (${tLeft}s)`;
         }
       } else {
         const goalSec = 10.0;
