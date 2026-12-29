@@ -302,7 +302,7 @@
         if (berg) {
           this.fjord.deflectIceberg(berg);
           this.particles.emitSteam(x, y, 0.45, berg.x >= 0.5 ? 0.6 : -0.6, -0.7);
-          this.audio.playGlassPing();
+          this.audio.playIcebergCrack();
         }
       }
       this._syncCursor();
@@ -387,7 +387,7 @@
           eyebrow: "LEVEL 1 COMPLETE",
           title: "STATION STABILIZED",
         });
-        this.audio.playDialTap();
+        this.audio.playVictoryFanfare();
       }
 
       if (!this.tutorialMode && this.manometer.blowout && !this.completeShown) {
@@ -397,7 +397,7 @@
           eyebrow: "STATION FAILURE",
           title: this.manometer.blowoutReason || "PRESSURE BLOWOUT",
         });
-        this.audio.playPumpThump();
+        this.audio.playFailureTone();
       }
 
       const zone = this.manometer.getZone();
@@ -409,7 +409,7 @@
         this.redlineBeepTimer = (this.redlineBeepTimer || 0) - dt;
         if (this.redlineBeepTimer <= 0) {
           this.redlineBeepTimer = 0.85;
-          this.audio.playDialTap();
+          this.audio.playWarningAlarm();
         }
       } else {
         this.redlineBeepTimer = 0;
@@ -431,7 +431,7 @@
               eyebrow: "DUAL TARGET COMPLETE",
               title: "BOTH LANES BALANCED",
             });
-            this.audio.playDialTap();
+            this.audio.playVictoryFanfare();
           }
         } else {
           // Slipping off either target lane drains progress smoothly
