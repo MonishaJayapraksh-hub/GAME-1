@@ -60,6 +60,8 @@
       this.pressure = cfg.targetPressure;        // FLOE / Station pressure (kPa)
       this.glacierPressure = cfg.glacierBasePressure; // GLACIER tank pressure (kPa)
       this.deltaP = this.pressure - this.glacierPressure;
+      this.floeRate = 0;    // smoothed kPa/s change
+      this.glacierRate = 0; // smoothed kPa/s change
 
       this.needlePressure = cfg.targetPressure;
       this.needleVel = 0;
@@ -445,6 +447,9 @@
       const pumping = controls.pump || this.activeComponent === "pump";
       this.pumpPressed += ((pumping ? 1 : 0) - this.pumpPressed) * Math.min(1, dt * 18);
 
+      const prevFloe = this.pressure;
+      const prevGlacier = this.glacierPressure;
+
       // GLACIER head-tank pressure: slow meltwater wave + glacial surge coupling
       const meltWave =
         Math.sin((this.time * Math.PI * 2) / cfg.glacierPeriodSeconds) * cfg.glacierMeltFactor;
@@ -484,6 +489,13 @@
 
       this.pressure = clamp(this.pressure, cfg.minPressure, cfg.maxPressure);
       this.glacierPressure = clamp(this.glacierPressure, cfg.minPressure, cfg.maxPressure);
+
+      // Continuous smoothed pressure rate-of-change (kPa/s) for both connected tanks
+      const rawFloeRate = (this.pressure - prevFloe) / Math.max(dt, 1e-4);
+      const rawGlacierRate = (this.glacierPressure - prevGlacier) / Math.max(dt, 1e-4);
+      const alpha = Math.min(1, dt * 8);
+      this.floeRate += (rawFloeRate - this.floeRate) * alpha;
+      this.glacierRate += (rawGlacierRate - this.glacierRate) * alpha;
 
       // Differential pressure ΔP = FLOE - GLACIER
       this.deltaP = this.pressure - this.glacierPressure;
@@ -1078,7 +1090,9 @@
       ctx.fillText(isGlacier ? "GLACIER" : "FLOE", cx, bot + domeR + 14);
       ctx.fillStyle = "rgba(218, 236, 242, 0.78)";
       ctx.font = "600 9px Consolas, monospace";
-      ctx.fillText(`${pressureVal.toFixed(0)} kPa`, cx, bot + domeR + 25);
+      const rate = isGlacier ? this.glacierRate : this.floeRate;
+      const arrow = rate > 0.35 ? " ▲" : rate < -0.35 ? " ▼" : "";
+      ctx.fillText(`${pressureVal.toFixed(0)} kPa${arrow}`, cx, bot + domeR + 25);
     }
 
     _drawUTubeManometer(ctx, P, particles) {

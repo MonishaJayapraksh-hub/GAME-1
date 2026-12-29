@@ -191,11 +191,8 @@
       const dangerFactor = zone === "danger" ? 1 : zone === "warn" ? 0.4 : 0;
       this.audio.update(this.fjord.tideNormalized, this.manometer.valveOpen, dangerFactor);
 
-      this.hudTimer += dt;
-      if (this.hudTimer >= 0.08) {
-        this.hudTimer = 0;
-        this.hud.updateReadouts(this.manometer, this.fjord);
-      }
+      // Continuous HUD update every frame for smooth real-time gauge tracking
+      this.hud.updateReadouts(this.manometer, this.fjord);
     }
 
     render(ctx, width, height, viewport) {

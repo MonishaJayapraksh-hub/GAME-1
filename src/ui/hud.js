@@ -59,11 +59,14 @@
 
     updateReadouts(manometer) {
       const zone = manometer.getZone();
-      this.pressureEl.textContent = `${manometer.pressure.toFixed(1)} kPa`;
+      const floeArrow = manometer.floeRate > 0.35 ? " ▲" : manometer.floeRate < -0.35 ? " ▼" : "";
+      const glcArrow = manometer.glacierRate > 0.35 ? " ▲" : manometer.glacierRate < -0.35 ? " ▼" : "";
+
+      this.pressureEl.textContent = `${manometer.pressure.toFixed(1)} kPa${floeArrow}`;
       this.pressureEl.className = `hud-value status-${zone}`;
 
       if (this.glacierEl) {
-        this.glacierEl.textContent = `${manometer.glacierPressure.toFixed(1)} kPa`;
+        this.glacierEl.textContent = `${manometer.glacierPressure.toFixed(1)} kPa${glcArrow}`;
       }
 
       if (this.deltaEl) {
