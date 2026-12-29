@@ -18,8 +18,12 @@
 
       this.overlayTitle = document.getElementById("overlay-title");
       this.overlayPause = document.getElementById("overlay-pause");
+      this.overlayHelp = document.getElementById("overlay-help");
 
       this.btnStart = document.getElementById("btn-start");
+      this.btnHelp = document.getElementById("btn-help");
+      this.btnHelpTitle = document.getElementById("btn-help-title");
+      this.btnHelpClose = document.getElementById("btn-help-close");
       this.btnTutorial = document.getElementById("btn-tutorial");
       this.btnTutorialExit = document.getElementById("btn-tutorial-exit");
       this.tutorialCard = document.getElementById("tutorial-card");
@@ -54,6 +58,21 @@
       }
       if (this.btnMute && actions.onToggleMute) {
         this.btnMute.addEventListener("click", actions.onToggleMute);
+      }
+      if (this.btnHelp && actions.onToggleHelp) {
+        this.btnHelp.addEventListener("click", actions.onToggleHelp);
+      }
+      if (this.btnHelpTitle && actions.onToggleHelp) {
+        this.btnHelpTitle.addEventListener("click", actions.onToggleHelp);
+      }
+      if (this.btnHelpClose && actions.onToggleHelp) {
+        this.btnHelpClose.addEventListener("click", actions.onToggleHelp);
+      }
+    }
+
+    setHelpVisible(visible) {
+      if (this.overlayHelp) {
+        this.overlayHelp.classList.toggle("hidden", !visible);
       }
     }
 

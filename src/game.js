@@ -32,6 +32,7 @@
         },
       ];
       this.debugVisible = false;
+      this.helpVisible = false;
       this.hudTimer = 0;
 
       this.fjord = new FM.FjordEnvironment();
@@ -47,6 +48,7 @@
         onReset: () => this.resetSession(),
         onTogglePause: () => this.togglePause(),
         onToggleMute: () => this.toggleAudio(),
+        onToggleHelp: () => this.toggleHelp(),
       });
 
       this.input = new FM.InputManager(canvas, {
@@ -135,6 +137,11 @@
       this.hud.setMutedLabel(enabled);
     }
 
+    toggleHelp() {
+      this.helpVisible = !this.helpVisible;
+      this.hud.setHelpVisible(this.helpVisible);
+    }
+
     setState(next) {
       this.state = next;
       this.manometer.endPointerInteraction();
@@ -153,6 +160,16 @@
     _handleKeyPress(code) {
       if (this.state === "title" && (code === "Enter" || code === "Space")) {
         this.startGame();
+        return;
+      }
+
+      if (code === "Escape" && this.helpVisible) {
+        this.toggleHelp();
+        return;
+      }
+
+      if (code === "KeyH") {
+        this.toggleHelp();
         return;
       }
 

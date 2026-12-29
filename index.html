@@ -44,6 +44,9 @@
       </div>
 
       <div class="hud-actions">
+        <button id="btn-help" class="icon-btn" type="button" title="How to Play (H)" aria-label="How to Play">
+          Guide
+        </button>
         <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle Audio">
           Audio: Off
         </button>
@@ -99,6 +102,7 @@
           <button id="btn-start" class="primary-btn" type="button">Enter Station</button>
           <button id="btn-tutorial" class="secondary-btn" type="button">Tutorial Room</button>
         </div>
+        <button id="btn-help-title" class="link-btn" type="button">How to Play &amp; Tank Guide</button>
         <p class="hint">or press <kbd>Enter</kbd> / <kbd>Space</kbd></p>
       </div>
     </section>
@@ -111,6 +115,48 @@
         <div class="overlay-actions">
           <button id="btn-resume" class="primary-btn" type="button">Resume</button>
           <button id="btn-reset" class="secondary-btn" type="button">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Beginner-friendly How to Play & Tank Guide overlay -->
+    <section id="overlay-help" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="overlay-card help-card">
+        <p class="eyebrow">OPERATOR FIELD GUIDE</p>
+        <h2 id="help-title" class="title small">HOW TO PLAY</h2>
+
+        <div class="help-grid">
+          <div class="help-item">
+            <h3>1. Pressure Balancing</h3>
+            <p>
+              Watch the two glass U-tube columns (<strong>GLC</strong> and <strong>FLO</strong>).
+              When both liquids sit level at the dashed line (<code>ΔP ≤ ±5 kPa</code>),
+              the station is <strong>BALANCED</strong>. Hold <kbd>E</kbd> (or drag either column)
+              to equalize quickly.
+            </p>
+          </div>
+          <div class="help-item">
+            <h3>2. Tank Management</h3>
+            <p>
+              <strong>GLACIER</strong> shifts slowly with melt surges. <strong>FLOE</strong> responds
+              to fjord tides plus your pump (<kbd>W</kbd>/<kbd>↑</kbd>) and vent
+              (<kbd>S</kbd>/<kbd>↓</kbd>/<kbd>Space</kbd>). Press <kbd>L</kbd> (or click <strong>LINK</strong>)
+              to let both tanks share pressure smoothly.
+            </p>
+          </div>
+          <div class="help-item">
+            <h3>3. Stay Out of the Redline</h3>
+            <p>
+              Keep <strong>FLOE</strong> inside the green band (<code>38–68 kPa</code>).
+              Sustained redline pressure (above <code>90 kPa</code> or below <code>22 kPa</code>)
+              drains stability and causes a blowout. Hold <kbd>Shift</kbd> or press
+              <kbd>-</kbd>/<kbd>=</kbd> for fine control.
+            </p>
+          </div>
+        </div>
+
+        <div class="overlay-actions">
+          <button id="btn-help-close" class="primary-btn" type="button">Got It</button>
         </div>
       </div>
     </section>
